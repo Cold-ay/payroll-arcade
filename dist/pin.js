@@ -1,4 +1,4 @@
-/* Both native PiP APIs show the same locally drawn cat and payroll clock. */
+/* A document window or native video can carry the live ledger. A local movie also works without canvas capture. */
 function mountPinnedCompanion(readShift, motionEnabled, region, destination) {
   "use strict";
   const button = document.getElementById("popout-button");
@@ -12,14 +12,22 @@ function mountPinnedCompanion(readShift, motionEnabled, region, destination) {
   const width = 800, height = 300, artWidth = showCity ? 310 : 272;
   const sans = '"PingFang HK", "PingFang TC", system-ui, sans-serif';
   const mono = 'ui-monospace, Menlo, Consolas, monospace';
-  const testVideo = document.createElement("video");
+  const copy = ArcadeLife.get(region.code);
+  const video = document.getElementById("pin-preview");
+  const liveCanvas = document.getElementById("pin-canvas");
+  const alternate = document.getElementById("pin-cat");
+  const status = document.getElementById("pin-state");
+  const inlineButton = document.getElementById("cat-pin-button");
+  const dismiss = document.getElementById("pin-dismiss");
   const docPip = window.documentPictureInPicture;
-  const canVideo = typeof HTMLCanvasElement.prototype.captureStream === "function" &&
-    (document.pictureInPictureEnabled && typeof testVideo.requestPictureInPicture === "function" ||
-      typeof testVideo.webkitSetPresentationMode === "function");
-  let floating = null;
-  let media = null;
-  let opening = false;
+  const canPresent = Boolean(document.pictureInPictureEnabled && typeof video.requestPictureInPicture === "function" ||
+    typeof video.webkitSetPresentationMode === "function");
+  const canStream = typeof HTMLCanvasElement.prototype.captureStream === "function";
+  const nativeCaptions = typeof video.webkitSetPresentationMode === "function" &&
+    typeof video.addTextTrack === "function" && typeof VTTCue === "function" && Boolean(destination.video);
+  const canLive = canStream || nativeCaptions;
+  let floating = null, stage = null, opening = false, generation = 0;
+  let payTrack, payCue;
   let artRequested = false;
 
   function loadArt() {
@@ -107,85 +115,131 @@ function mountPinnedCompanion(readShift, motionEnabled, region, destination) {
     ctx.textAlign = "left";
     return status + " · " + t("今更已賺") + " " + region.symbol + shift.earned.toFixed(2);
   }
+  function prime() { loadArt(); }
   function reflect() {
-    label.textContent = t(floating ? "收起置頂窗" : "置頂小窗");
-    button.setAttribute("aria-pressed", String(Boolean(floating)));
-    button.disabled = opening;
-  }
-  function explain(message, allowRetry) {
-    document.getElementById("pin-help-message").textContent = t(message);
-    retry.hidden = !allowRetry;
-    if (!help.open) help.showModal();
-  }
-  function offerVideo(message) {
-    if (canVideo) {
-      try { prepareMedia(); } catch { discardMedia(); }
+    const on = Boolean(floating);
+    const name = t(on ? "收起置頂窗" : "置頂小窗");
+    label.textContent = name;
+    document.getElementById("cat-pin-label").textContent = name;
+    for (const control of [button, inlineButton]) {
+      control.setAttribute("aria-pressed", String(on));
+      control.disabled = opening;
     }
-    explain(message, Boolean(canVideo));
+    dismiss.setAttribute("aria-label", on ? name : t("關閉小窗說明"));
+    if (!stage) return;
+    const live = stage.kind === "live";
+    retry.textContent = floating?.video ? t("收起置頂窗") : live ? copy.pinLive : copy.pinNative;
+    retry.hidden = !canPresent;
+    retry.disabled = opening || (!floating && !(video.readyState >= 1 && video.videoWidth > 0));
+    alternate.hidden = !live && (!canLive || stage.failedLive) || on;
+    alternate.textContent = live ? copy.pinCat : copy.pinLive;
+  }
+  function nativeActive() {
+    return document.pictureInPictureElement === video || video.webkitPresentationMode === "picture-in-picture";
+  }
+  function stopMedia() {
+    if (!stage) return;
+    const old = stage;
+    stage = null;
+    clearInterval(old.frames); clearTimeout(old.timeout);
+    if (payTrack) payTrack.mode = "disabled";
+    video.pause();
+    if (old.stream) {
+      old.stream.getTracks().forEach(track => track.stop());
+      video.srcObject = null;
+    }
+    video.removeAttribute("src");
+    video.load();
+    liveCanvas.hidden = true;
+  }
+  function refreshCaption() {
+    if (!stage?.captions || !payCue) return;
+    const shift = readShift(Date.now());
+    const label = shift.status === "running" ? (shift.demo ? t("試玩") : t("今更已賺"))
+      : t(shift.status === "finished" ? "已收工" : "已暫停");
+    const [major, fraction] = shift.earned.toFixed(6).split(".");
+    const caption = label + " · " + region.symbol + money.format(Number(major)) + "." + fraction;
+    if (payCue.text !== caption) payCue.text = caption;
+    const hold = !motionEnabled() || shift.status !== "running";
+    if (hold !== stage.hold) {
+      stage.hold = hold;
+      if (hold) video.pause();
+      else void video.play().catch(() => {});
+    }
+  }
+  function enableCaptions() {
+    // Native video and captions continue through Safari's media pipeline when page paints are throttled.
+    if (!payTrack) payTrack = video.addTextTrack("captions", t("今更已賺"), region.code);
+    if (!payCue) {
+      const cue = new VTTCue(0, 86400, " ");
+      payTrack.addCue(cue);
+      payCue = cue;
+    }
+    payTrack.mode = "showing";
+  }
+  function selectMode(kind, failedLive = false) {
+    stopMedia();
+    const next = { kind, failedLive };
+    stage = next;
+    video.setAttribute("aria-label", kind === "clip" ? copy.previewCat : copy.pinLive);
+    video.muted = true; video.playsInline = true; video.controls = true;
+    video.poster = destination.poster;
+    if (kind === "live" && nativeCaptions) {
+      try { enableCaptions(); next.captions = true; }
+      catch { if (payTrack) payTrack.mode = "disabled"; }
+    }
+    video.loop = kind === "clip" || Boolean(next.captions);
+    if (kind === "live" && !next.captions) {
+      try {
+        liveCanvas.hidden = false;
+        draw(liveCanvas);
+        next.stream = liveCanvas.captureStream(16);
+        video.srcObject = next.stream;
+        const track = next.stream.getVideoTracks()[0];
+        // Explicitly deliver repainted frames, including when Safari suspends its page repaint timer.
+        const frame = () => { draw(liveCanvas); track.requestFrame?.(); };
+        next.frames = setInterval(frame, 80);
+        frame();
+        next.timeout = setTimeout(() => {
+          if (stage === next && !floating && !(video.readyState >= 1 && video.videoWidth > 0)) {
+            offer("clip", copy.pinRetry, true);
+          }
+        }, 2500);
+      } catch {
+        offer("clip", copy.pinRetry, true); return;
+      }
+    } else {
+      video.src = destination.video;
+      video.load();
+      if (next.captions) {
+        refreshCaption();
+        next.frames = setInterval(refreshCaption, 160);
+      }
+    }
+    if (!next.hold) void video.play().catch(() => {});
+    stageNote();
+    reflect();
+  }
+  function stageNote() {
+    if (!stage) return;
+    status.textContent = floating?.video ? copy.pinOn : !canPresent ? copy.pinUnavailable : stage.kind === "clip" ? copy.pinLimited : copy.pinIntro;
+  }
+  function offer(kind, message, failedLive = false) {
+    document.getElementById("pin-help-message").textContent = message || "";
+    // A modeless player stays rendered while the user works with the dashboard or another app.
+    if (!help.open) {
+      help.show();
+      help.scrollIntoView?.({ block: "center" });
+    }
+    selectMode(kind, failedLive);
   }
   function closedImmediately(session) {
     return !session.closing && performance.now() - session.openedAt < 700;
   }
-  function discardMedia(stage = media) {
-    if (!stage || stage !== media) return;
-    media = null;
-    clearInterval(stage.timer);
-    clearTimeout(stage.expiry);
-    stage.video.pause();
-    stage.stream.getTracks().forEach(track => track.stop());
-    stage.video.srcObject = null;
-    stage.video.remove();
-    if (floating?.stage === stage) floating = null;
-    reflect();
-  }
-  function startFrames(stage) {
-    clearInterval(stage.timer);
-    const tick = () => {
-      draw(stage.canvas);
-      if (!opening && floating?.stage !== stage && stage.video.readyState >= 2) clearInterval(stage.timer);
-    };
-    stage.timer = setInterval(tick, 80);
-    tick();
-  }
-  function videoEnded(stage) {
-    const session = floating;
-    stage.ended = true;
-    discardMedia(stage);
-    if (session?.stage === stage && closedImmediately(session)) {
-      explain("呢個瀏覽器隨即收起咗畫中畫。用桌面 Chrome 或 Edge 開啟呢頁，仲可以將打字貓放喺其他 app 上面。", false);
-    }
-  }
-  function prepareMedia() {
-    if (media) return media;
-    const canvas = canvasIn(document);
-    draw(canvas);
-    const stream = canvas.captureStream(16);
-    const video = document.createElement("video");
-    video.muted = true; video.playsInline = true; video.autoplay = true;
-    video.className = "pin-stream";
-    video.setAttribute("aria-hidden", "true");
-    document.body.append(video);
-    const stage = { canvas, stream, video, timer: 0, expiry: 0, requested: false, ended: false };
-    media = stage;
-    video.addEventListener("leavepictureinpicture", () => videoEnded(stage));
-    video.addEventListener("webkitpresentationmodechanged", () => {
-      if (video.webkitPresentationMode === "inline" && stage.requested) videoEnded(stage);
-    });
-    video.srcObject = stream;
-    startFrames(stage);
-    void video.play().catch(() => {});
-    stage.expiry = setTimeout(() => { if (!opening && floating?.stage !== stage) discardMedia(stage); }, 45000);
-    return stage;
-  }
-  function prime() {
-    loadArt();
-    if (!docPip?.requestWindow && canVideo && !media && !floating) {
-      try { prepareMedia(); } catch { discardMedia(); }
-    }
-  }
-  async function openDocument() {
+  async function openDocument(ticket) {
     // Request the OS window directly inside the user's gesture.
     const win = await docPip.requestWindow({ width: 340, height: 136 });
+    if (ticket !== generation) { win.close(); return; }
     try {
       const doc = win.document;
       doc.documentElement.lang = region.code; doc.title = t("出糧街機 · 置頂陪工");
@@ -214,79 +268,108 @@ function mountPinnedCompanion(readShift, motionEnabled, region, destination) {
         floating = null;
         reflect();
         if (closedImmediately(session)) {
-          offerVideo(canVideo
-            ? "呢個瀏覽器隨即收起咗文件畫中畫。撳「用影片畫中畫」可以試另一種置頂方式，同樣會見到打字貓同銀碼。"
-            : "呢個瀏覽器隨即收起咗文件畫中畫。用桌面 Chrome 或 Edge 開啟呢頁就可以置頂。");
+          offer(canLive && canPresent ? "live" : "clip", copy.pinClosed);
         }
       }, { once: true });
     } catch (error) { win.close(); throw error; }
   }
-  async function waitForVideo(stage) {
-    if (stage.video.readyState >= 2) return;
-    await new Promise((resolve, reject) => {
-      const cleanup = () => { clearTimeout(timeout); stage.video.removeEventListener("loadeddata", ready); };
-      const ready = () => { cleanup(); resolve(); };
-      const timeout = setTimeout(() => { cleanup(); reject(Error("Media not ready")); }, 2500);
-      stage.video.addEventListener("loadeddata", ready, { once: true });
-      if (stage.video.readyState >= 2) ready();
-    });
+  function entered() {
+    if (!stage || floating?.win) return;
+    if (!floating) floating = { video, openedAt: performance.now(), closing: false };
+    stageNote(); reflect();
   }
-  async function openVideo() {
-    const stage = prepareMedia(), video = stage.video;
-    startFrames(stage);
-    void video.play().catch(() => {});
-    if (video.readyState < 2) await waitForVideo(stage);
-    stage.requested = true;
-    if (document.pictureInPictureEnabled && typeof video.requestPictureInPicture === "function") {
-      await video.requestPictureInPicture();
-    } else if (video.webkitSupportsPresentationMode?.("picture-in-picture")) {
-      video.webkitSetPresentationMode("picture-in-picture");
-      if (video.webkitPresentationMode !== "picture-in-picture") {
-        await new Promise(resolve => setTimeout(resolve, 400));
-        if (video.webkitPresentationMode !== "picture-in-picture") throw Error("Presentation unavailable");
+  function left() {
+    const old = floating;
+    if (!old?.video) return;
+    floating = null;
+    if (!help.open) stopMedia();
+    else if (closedImmediately(old) && stage?.kind === "live") offer("clip", copy.pinClosed);
+    stageNote(); reflect();
+  }
+  video.addEventListener("enterpictureinpicture", entered);
+  video.addEventListener("timeupdate", refreshCaption);
+  video.addEventListener("leavepictureinpicture", left);
+  video.addEventListener("webkitpresentationmodechanged", () => {
+    if (video.webkitPresentationMode === "picture-in-picture") entered();
+    else left();
+  });
+  for (const event of ["loadedmetadata", "loadeddata", "canplay", "playing", "resize"]) video.addEventListener(event, reflect);
+  video.addEventListener("error", () => {
+    if (stage?.kind === "live" && !floating) offer("clip", copy.pinRetry, true);
+    else if (stage && video.error) status.textContent = copy.pinUnavailable;
+  });
+  async function present() {
+    if (opening || !stage) return;
+    if (floating) { await close(); return; }
+    const active = stage, ticket = ++generation;
+    opening = true; reflect();
+    try {
+      // Both native requests run on this click, after the player has already loaded metadata.
+      if (active.captions) { payTrack.mode = "showing"; refreshCaption(); }
+      if (!active.hold) void video.play().catch(() => {});
+      if (typeof video.webkitSetPresentationMode === "function" &&
+          (!video.webkitSupportsPresentationMode || video.webkitSupportsPresentationMode("picture-in-picture"))) {
+        video.webkitSetPresentationMode("picture-in-picture");
+        if (!nativeActive()) await new Promise(resolve => setTimeout(resolve, 850));
+      } else if (document.pictureInPictureEnabled && typeof video.requestPictureInPicture === "function") {
+        await video.requestPictureInPicture();
       }
-    } else throw Error("Picture-in-picture unavailable");
-    if (stage.ended || media !== stage) throw Error("Presentation closed");
-    floating = { stage, openedAt: performance.now(), closing: false };
-    clearTimeout(stage.expiry);
+      if (ticket !== generation || stage !== active) return;
+      if (!nativeActive() && !floating?.video) throw Error("No native presentation");
+      entered();
+    } catch {
+      if (ticket !== generation || stage !== active) return;
+      if (active.kind === "live") offer("clip", copy.pinRetry, true);
+      else status.textContent = copy.pinUnavailable;
+    } finally { if (ticket === generation) { opening = false; reflect(); } }
   }
   async function close() {
-    if (!floating) return;
-    floating.closing = true;
-    if (floating.win) { floating.win.close(); return; }
-    const stage = floating?.stage;
-    if (!stage) return;
+    ++generation; opening = false;
+    const old = floating;
+    if (old) old.closing = true;
+    old?.win?.close();
     try {
-      if (document.pictureInPictureElement === stage.video) await document.exitPictureInPicture();
-      else if (stage.video.webkitPresentationMode === "picture-in-picture") stage.video.webkitSetPresentationMode("inline");
-    } catch {
-      // Stopping the capture track also ends the presentation if the OS already dismissed it.
-    } finally { discardMedia(stage); }
+      if (video.webkitPresentationMode === "picture-in-picture") video.webkitSetPresentationMode("inline");
+      else if (document.pictureInPictureElement === video) await document.exitPictureInPicture();
+    } catch { /* The OS may have already dismissed the player. */ }
+    if (floating === old) floating = null;
+    if (help.open) help.close();
+    stopMedia(); reflect();
   }
-  async function toggle(videoOnly = false) {
+  async function toggle() {
     if (opening) return;
     if (floating) { await close(); return; }
-    opening = true; reflect(); loadArt();
-    const wantsDoc = !videoOnly && typeof docPip?.requestWindow === "function";
-    try {
-      if (wantsDoc) await openDocument();
-      else if (canVideo) await openVideo();
-      else explain("用支援系統畫中畫嘅桌面瀏覽器（例如 Chrome 或 Edge）開啟呢頁，就可以將打字貓拖到螢幕角落。", false);
-    } catch {
-      if (wantsDoc && canVideo) {
-        offerVideo("呢個視窗未能開啟文件畫中畫。可以試用影片畫中畫，同樣會顯示打字貓同實時銀碼。");
-      } else {
-        discardMedia();
-        explain("瀏覽器暫時未能開啟系統畫中畫。可以重試，或者用桌面 Chrome 或 Edge 開啟同一個網址。", Boolean(canVideo));
-      }
-    } finally { opening = false; reflect(); }
+    loadArt();
+    // Safari's native player exposes the system PiP control even on versions where
+    // requesting a document window leaves the opener waiting without a visible window.
+    if (typeof video.webkitSetPresentationMode === "function" || !docPip?.requestWindow) {
+      offer(canLive && canPresent ? "live" : "clip"); return;
+    }
+    const ticket = ++generation;
+    opening = true; reflect();
+    const timeout = setTimeout(() => {
+      if (generation !== ticket || floating) return;
+      ++generation; opening = false;
+      offer(canLive && canPresent ? "live" : "clip", copy.pinRetry);
+      reflect();
+    }, 2200);
+    try { await openDocument(ticket); }
+    catch { if (ticket === generation) offer(canLive && canPresent ? "live" : "clip", copy.pinRetry); }
+    finally { clearTimeout(timeout); if (ticket === generation) { opening = false; reflect(); } }
   }
   button.addEventListener("click", () => void toggle());
-  retry.addEventListener("click", () => { help.close(); void toggle(true); });
-  window.addEventListener("pagehide", () => {
-    if (floating) floating.closing = true;
-    floating?.win?.close();
-    discardMedia();
+  inlineButton.addEventListener("click", () => void toggle());
+  retry.addEventListener("click", () => void present());
+  dismiss.addEventListener("click", () => void close());
+  help.addEventListener("keydown", event => {
+    if (event.key === "Escape") { event.preventDefault(); void close(); }
   });
+  alternate.addEventListener("click", () => { if (!floating && !opening) offer(stage?.kind === "live" ? "clip" : "live"); });
+  help.addEventListener("close", () => {
+    if (help.open) return;
+    if (floating?.video) { void close(); return; }
+    ++generation; opening = false; stopMedia(); reflect();
+  });
+  window.addEventListener("pagehide", () => void close());
   return { prime, close };
 }

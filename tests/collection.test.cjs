@@ -15,7 +15,11 @@ class Node extends EventTarget {
   attrs = {};
   setAttribute(key, value) { this.attrs[key] = value; }
   append(...items) { this.children.push(...items); }
-  querySelector() { return {}; }
+  querySelector(selector) {
+    this.parts ??= new Map();
+    if (!this.parts.has(selector)) this.parts.set(selector, new Node());
+    return this.parts.get(selector);
+  }
   showModal() { this.open = true; }
   click() { this.dispatchEvent(new Event("click")); }
 }
@@ -29,7 +33,7 @@ function setup(store) {
   const context = {
     window: new EventTarget(), location: { hash: "" },
     document: Object.assign(new EventTarget(), { getElementById: el, createElement: () => new Node() }),
-    Pixels: { draw() {} }, ArcadeRewards: { ...rewards, subscribe() {}, ...store },
+    Pixels: { draw() {} }, ArcadeLife: require("../dist/life-copy.js"), ArcadeRewards: { ...rewards, subscribe() {}, ...store },
   };
   const profile = { total: 5, demo: true };
   let celebrations = 0;
@@ -87,4 +91,33 @@ test("a demo read resolving late cannot overwrite the personal bag", async () =>
   assert.equal(el("collection-points").textContent, "0");
   assert.equal(el("collection-account").hidden, true);
   assert.equal(el("dashboard-unlocked").textContent, us.collection.unlockedCount(0, 8));
+});
+
+test("using the last cup leaves a replayable animation, including on a cold reopen", async () => {
+  const coffee = us.goals[1];
+  let bag = { [coffee.id]: { count: 1, spent: 3 } };
+  const store = {
+    load: async () => bag,
+    async use(_region, _demo, goal, kind) {
+      assert.equal(goal.id, coffee.id);
+      assert.equal(kind, "sip");
+      bag = { [goal.id]: { count: 1, spent: 3, used: 1 } };
+      return { status: "ok", bag };
+    },
+  };
+  let ui = setup(store);
+  ui.el("collection-shortcut").click();
+  await afterCommit();
+  ui.el("bag-items").children[1].children[4].click();
+  await afterCommit();
+  assert.equal(ui.el("collection-items").textContent, "0");
+  assert.equal(ui.el("collection-points").textContent, "2");
+  assert.equal(ui.el("bag-theater").hidden, false);
+  assert.match(ui.el("theater-scene").textContent, /Blue deli coffee cup/);
+  ui = setup(store);
+  ui.el("collection-shortcut").click();
+  await afterCommit();
+  assert.equal(ui.el("bag-panel").hidden, false);
+  assert.equal(ui.el("bag-theater").hidden, false);
+  assert.equal(ui.el("scene-choices").children.filter(b => !b.hidden).length, 1);
 });

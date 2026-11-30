@@ -68,14 +68,17 @@
   if (!usableStorage) $("privacy").lastElementChild.textContent = t("資料暫存喺呢個分頁");
   const refreshLeave = mountLeavePlanner(() => state.pay, readKey, writeKey, cash, region, ledgerKey("payroll-arcade.leave.v1"));
 
-  const collection = mountCollection(region, () => ({
-    demo: state.demo,
-    total: Payroll.snapshot(state, Date.now()).total,
-  }), demo => {
+  function readAccount() {
+    const { total, earned } = Payroll.snapshot(state, Date.now());
+    return { total, earned, demo: state.demo, hourly: Payroll.perHour(state.pay) };
+  }
+  function readTotal(demo) {
     // Re-read inside the bag transaction: another tab may have begun a personal shift.
     const current = usableStorage ? readState() : state;
     return current?.demo === demo ? Payroll.snapshot(current, Date.now()).total : null;
-  }, () => chime("unlock"));
+  }
+  const treats = mountTreats(region, readAccount, readTotal, readKey, writeKey);
+  const collection = mountCollection(region, readAccount, readTotal, () => chime("unlock"), treats.open);
   const goalCount = total => {
     const points = ArcadeRewards.wholePoints(total);
     return goals.filter(goal => points >= goal.value).length;
@@ -170,6 +173,7 @@
       setStat("all-time", view.total);
       setStat("tea-count", view.earned / region.teaPrice);
       updateGoals(view.total);
+      treats.update();
       updateDate(now);
       if ($("finish").open) text("finish-total", cash(view.earned));
     }
@@ -298,6 +302,7 @@
     return motionPreference === "on" || motionPreference !== "off" && !reducedMotion.matches;
   }
   function showCat() {
+    document.body.classList.toggle("still-cats", !motionEnabled());
     const channel = region.channels[channelIndex];
     $("scene-button").hidden = channelIndex !== 0;
     const moving = motionEnabled() && catOnscreen && !document.hidden && !$("boss-sheet").open;
@@ -482,4 +487,5 @@
   applyCompanion();
   adopt(state);
   if (location.hash === "#collection") collection.open("catalog");
+  if (location.hash === "#lunch") treats.open();
 })();

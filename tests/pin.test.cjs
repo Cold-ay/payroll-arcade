@@ -11,13 +11,22 @@ class UIElement extends EventTarget {
   constructor() {
     super();
     this.attributes = {};
+    const classes = new Set();
+    this.classList = { add: cls => classes.add(cls), remove: cls => classes.delete(cls), contains: cls => classes.has(cls) };
   }
   setAttribute(key, value) { this.attributes[key] = value; }
+  removeAttribute(key) { delete this.attributes[key]; }
+  load() {}
+  play() { return Promise.resolve(); }
+  pause() {}
+  focus() {}
+  show() { this.open = true; }
+  close() { this.open = false; this.dispatchEvent(new Event("close")); }
   showModal() { this.open = true; }
 }
 
 function setup(supportsDocumentPiP, region = { code: "zh-HK", symbol: "HK$", t: text => text },
-  destination = { code: "zh-HK", poster: "keyboard.jpg", atlas: "typing.jpg", city: "香港" }) {
+  destination = { code: "zh-HK", poster: "keyboard.jpg", atlas: "typing.jpg", city: "香港", video: "companion-hk.mp4" }, safari = {}) {
   const elements = new Map();
   const document = {
     createElement: () => new UIElement(),
@@ -36,6 +45,24 @@ function setup(supportsDocumentPiP, region = { code: "zh-HK", symbol: "HK$", t: 
     drawImage: (img, sx, sy) => frames.push([sx, sy, img.src]),
   };
   canvas.getContext = () => context;
+  const capture = { frames: 0, stops: 0, documentRequests: 0 };
+  class Canvas {}
+  if (safari.stream) {
+    const track = { requestFrame() { capture.frames++; }, stop() { capture.stops++; } };
+    Canvas.prototype.captureStream = () => ({ getVideoTracks: () => [track], getTracks: () => [track] });
+    const visibleCanvas = document.getElementById("pin-canvas");
+    visibleCanvas.getContext = () => context;
+    visibleCanvas.captureStream = Canvas.prototype.captureStream;
+  }
+  const video = document.getElementById("pin-preview");
+  if (safari.native) {
+    video.webkitSupportsPresentationMode = () => true;
+    video.webkitSetPresentationMode = mode => {
+      video.webkitPresentationMode = mode;
+      video.dispatchEvent(new Event("webkitpresentationmodechanged"));
+    };
+  }
+  if (safari.captions) video.addTextTrack = () => (video.track = { addCue(cue) { this.cue = cue; } });
   child.document = {
     documentElement: {}, head: { append() {} }, body: { replaceChildren() {} },
     createElement: type => type === "canvas" ? canvas : new UIElement(),
@@ -44,16 +71,18 @@ function setup(supportsDocumentPiP, region = { code: "zh-HK", symbol: "HK$", t: 
   child.setInterval = fn => { repaint = fn; return 1; };
   child.clearInterval = () => { repaint = null; };
   child.close = () => child.dispatchEvent(new Event("pagehide"));
-  if (supportsDocumentPiP) window.documentPictureInPicture = { requestWindow: async () => child };
+  if (supportsDocumentPiP) window.documentPictureInPicture = { requestWindow: async () => { capture.documentRequests++; return child; } };
   class Art { complete = true; naturalWidth = 1728; naturalHeight = 576; }
   let now = 100000;
   const state = Payroll.create(now, { salary: 16000, days: 20, hours: 8, autoStop: true }, false);
   const mount = vm.runInNewContext(source + "\nmountPinnedCompanion", {
-    window, document, Date: { now: () => now }, performance: { now: () => now }, Image: Art, HTMLCanvasElement: class {},
+    window, document, Date: { now: () => now }, performance: { now: () => now }, Image: Art, HTMLCanvasElement: Canvas,
+    ArcadeLife: require("../dist/life-copy.js"), setTimeout, clearTimeout, setInterval, clearInterval,
+    VTTCue: class { constructor(start, end, text) { this.text = text; } },
   });
   const pin = mount(at => ({ ...Payroll.snapshot(state, at), status: state.status, demo: false }), () => true, region, destination);
   return {
-    elements, canvas, frames, pin, painted, child, dismissFromOS: () => child.close(),
+    elements, canvas, frames, pin, painted, child, video, capture, dismissFromOS: () => child.close(),
     click: () => document.getElementById("popout-button").dispatchEvent(new Event("click")),
     advance(ms) { now += ms; if (repaint) repaint(); },
     pause() { Object.assign(state, Payroll.changeStatus(state, now, "paused")); },
@@ -92,7 +121,7 @@ test("an embedded browser that immediately dismisses its PiP window gives the us
   await new Promise(setImmediate);
   ui.dismissFromOS();
   assert.equal(ui.elements.get("pin-help").open, true);
-  assert.match(ui.elements.get("pin-help-message").textContent, /收起咗文件畫中畫/);
+  assert.match(ui.elements.get("pin-help-message").textContent, /收起咗小窗/);
   assert.equal(ui.elements.get("popout-button").attributes["aria-pressed"], "false");
 });
 
@@ -102,6 +131,63 @@ test("a browser without a native PiP API offers a choice and leaves the shift ru
   assert.equal(ui.elements.get("pin-help").open, true);
   assert.equal(ui.elements.get("retry-pin-video").hidden, true);
   assert.equal(ui.elements.get("popout-button").attributes["aria-pressed"], "false");
+});
+
+test("Safari uses a prepared, visible player and requests native PiP synchronously on the second click", async () => {
+  const ui = setup(true, undefined, undefined, { native: true, stream: true });
+  ui.click();
+  const primary = ui.elements.get("retry-pin-video");
+  assert.equal(ui.capture.documentRequests, 0);
+  assert.equal(ui.elements.get("pin-help").open, true);
+  assert.equal(ui.elements.get("pin-canvas").hidden, false);
+  assert.equal(primary.disabled, true);
+  assert.ok(ui.capture.frames > 0);
+  ui.video.readyState = 2; ui.video.videoWidth = 800;
+  ui.video.dispatchEvent(new Event("loadedmetadata"));
+  assert.equal(primary.disabled, false);
+  primary.dispatchEvent(new Event("click"));
+  assert.equal(ui.video.webkitPresentationMode, "picture-in-picture");
+  assert.equal(ui.elements.get("cat-pin-button").attributes["aria-pressed"], "true");
+  const helper = ui.elements.get("pin-help");
+  assert.equal(helper.open, true);
+  assert.equal(ui.capture.stops, 0);
+  ui.elements.get("pin-dismiss").dispatchEvent(new Event("click"));
+  await new Promise(setImmediate);
+  assert.equal(ui.capture.stops, 1);
+  assert.equal(helper.open, false);
+});
+
+test("Safari can pin the local cat movie without a canvas stream", async () => {
+  const ui = setup(false, undefined, undefined, { native: true });
+  ui.click();
+  assert.equal(ui.video.src, "companion-hk.mp4");
+  assert.equal(ui.video.loop, true);
+  const primary = ui.elements.get("retry-pin-video");
+  assert.equal(primary.disabled, true);
+  ui.video.readyState = 2; ui.video.videoWidth = 600;
+  ui.video.dispatchEvent(new Event("loadeddata"));
+  primary.dispatchEvent(new Event("click"));
+  assert.equal(ui.video.webkitPresentationMode, "picture-in-picture");
+  await ui.pin.close();
+  assert.equal(ui.elements.get("pin-help").open, false);
+});
+
+test("Safari movie captions advance with the real payroll clock and switch off in cat-only mode", async () => {
+  const ui = setup(true, undefined, undefined, { native: true, captions: true });
+  ui.click();
+  assert.equal(ui.capture.documentRequests, 0);
+  assert.equal(ui.video.src, "companion-hk.mp4");
+  assert.equal(ui.video.track.mode, "showing");
+  assert.match(ui.video.track.cue.text, /HK\$0\.000000/);
+  ui.advance(3600000);
+  ui.video.dispatchEvent(new Event("timeupdate"));
+  assert.match(ui.video.track.cue.text, /HK\$100\.000000/);
+  ui.pause();
+  ui.advance(60000); ui.video.dispatchEvent(new Event("timeupdate"));
+  assert.match(ui.video.track.cue.text, /已暫停 · HK\$100\.000000/);
+  ui.elements.get("pin-cat").dispatchEvent(new Event("click"));
+  assert.equal(ui.video.track.mode, "disabled");
+  await ui.pin.close();
 });
 
 test("a US paycheck can accompany the cat in Taipei without changing its currency", async () => {

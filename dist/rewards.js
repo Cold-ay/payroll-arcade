@@ -25,17 +25,21 @@ const ArcadeRewards = (() => {
   function view(total, bag = {}) {
     if (Object.prototype.toString.call(bag) !== "[object Object]") throw new Error("Invalid reward inventory");
     let spent = 0, quantity = 0;
-    const counts = Object.create(null);
+    const counts = Object.create(null), tried = Object.create(null);
     for (const [id, line] of Object.entries(bag)) {
       if (!validId(id) || !line || !Number.isSafeInteger(line.count) || line.count < 1 ||
           !Number.isSafeInteger(line.spent) || line.spent < line.count) throw new Error("Invalid inventory item");
-      counts[id] = line.count;
+      const used = line.used ?? 0;
+      if (!Number.isSafeInteger(used) || used < 0 || used > line.count ||
+          (line.played !== undefined && typeof line.played !== "boolean")) throw new Error("Invalid item use");
+      counts[id] = line.count - used;
+      tried[id] = used > 0 || line.played === true;
       spent += line.spent;
-      quantity += line.count;
+      quantity += counts[id];
     }
     if (!Number.isSafeInteger(spent)) throw new Error("Inventory total out of range");
     const earned = wholePoints(total);
-    return { earned, spent, available: Math.max(0, earned - spent), quantity, counts };
+    return { earned, spent, available: Math.max(0, earned - spent), quantity, counts, tried };
   }
 
   function openDatabase() {
@@ -53,11 +57,12 @@ const ArcadeRewards = (() => {
     });
   }
 
-  async function access(regionCode, demo, update) {
+  async function access(regionCode, demo, update, receipts = false) {
     if (typeof regionCode !== "string" || !/^[a-z]{2}-[A-Z]{2}$/.test(regionCode) || typeof demo !== "boolean") {
       throw new Error("Invalid reward profile");
     }
     const key = [regionCode, demo ? "demo" : "personal"];
+    if (receipts) key.push("treats");
     const db = await openDatabase();
     try {
       return await new Promise((resolve, reject) => {
@@ -69,15 +74,15 @@ const ArcadeRewards = (() => {
         const request = store.get(key);
         request.onsuccess = () => {
           try {
-            const bag = request.result === undefined ? {} : request.result;
+            const saved = request.result === undefined ? (receipts ? [] : {}) : request.result;
+            if (receipts) {
+              if (!Array.isArray(saved) || !saved.every(validReceipt)) throw new Error("Invalid receipts");
+            } else view(0, saved);
             if (update) {
               // No awaits between get and put: another tab cannot take the same points.
-              result = update(bag);
-              if (result.status === "ok") store.put(result.bag, key);
-            } else {
-              view(0, bag);
-              result = bag;
-            }
+              result = update(saved);
+              if (result.status === "ok") store.put(receipts ? result.receipts : result.bag, key);
+            } else result = saved;
           } catch (error) {
             failure = error;
             tx.abort();
@@ -99,10 +104,48 @@ const ArcadeRewards = (() => {
       if (wallet.earned < cost) return { status: "locked", bag };
       if (wallet.available < cost) return { status: "insufficient", bag };
       const prior = Object.hasOwn(bag, id) ? bag[id] : { count: 0, spent: 0 };
-      const line = { count: prior.count + 1, spent: prior.spent + cost };
+      const line = { ...prior, count: prior.count + 1, spent: prior.spent + cost };
       return { status: "ok", bag: { ...bag, [id]: line } };
     });
     if (result.status === "ok") publish({ regionCode, demo });
+    return result;
+  }
+
+  async function use(regionCode, demo, goal, action, readTotal) {
+    const id = itemId(goal);
+    if (!["sip", "snack", "play"].includes(action)) throw new Error("Unknown item action");
+    const result = await access(regionCode, demo, bag => {
+      if (!Number.isFinite(readTotal())) return { status: "profile-changed", bag };
+      const line = bag[id];
+      if (!line || line.count <= (line.used ?? 0)) return { status: "empty", bag };
+      // count and spent always describe the original redemptions, including old saves.
+      const next = action === "play" ? { ...line, played: true } : { ...line, used: (line.used ?? 0) + 1 };
+      return { status: "ok", bag: { ...bag, [id]: next } };
+    });
+    if (result.status === "ok") publish({ regionCode, demo });
+    return result;
+  }
+
+  function validReceipt(entry) {
+    return entry && typeof entry.id === "string" && /^[a-z0-9-]{1,64}$/.test(entry.id) &&
+      validId(entry.item) && Number.isSafeInteger(entry.cents) && entry.cents > 0 && entry.cents <= 99999999;
+  }
+  const loadTreats = (regionCode, demo) => access(regionCode, demo, null, true);
+  async function recordTreat(regionCode, demo, entry, readTotal) {
+    if (!validReceipt(entry)) throw new Error("Invalid treat");
+    const result = await access(regionCode, demo, receipts => {
+      if (!Number.isFinite(readTotal())) return { status: "profile-changed", receipts };
+      if (receipts.some(row => row.id === entry.id)) return { status: "recorded", receipts };
+      return { status: "ok", receipts: [...receipts, entry] };
+    }, true);
+    if (result.status === "ok") publish({ regionCode, demo, receipts: true });
+    return result;
+  }
+  async function undoTreat(regionCode, demo, id, readTotal) {
+    const result = await access(regionCode, demo, receipts => Number.isFinite(readTotal())
+      ? { status: "ok", receipts: receipts.filter(row => row.id !== id) }
+      : { status: "profile-changed", receipts }, true);
+    if (result.status === "ok") publish({ regionCode, demo, receipts: true });
     return result;
   }
 
@@ -110,7 +153,7 @@ const ArcadeRewards = (() => {
     if (!change || typeof change.demo !== "boolean") return;
     for (const { regionCode, callback } of listeners) {
       if (regionCode === change.regionCode) {
-        try { callback(change.demo); } catch (error) { console.error(error); }
+        try { callback(change.demo, change.receipts === true); } catch (error) { console.error(error); }
       }
     }
   }
@@ -142,6 +185,6 @@ const ArcadeRewards = (() => {
     return () => listeners.delete(listener);
   }
 
-  return { wholePoints, itemId, view, load, redeem, subscribe };
+  return { wholePoints, itemId, view, load, redeem, use, loadTreats, recordTreat, undoTreat, subscribe };
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = ArcadeRewards;

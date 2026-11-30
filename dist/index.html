@@ -7,16 +7,18 @@
   <meta name="description" content="掛住出糧街機，睇住收入逐毫秒累積。有隻打字貓陪工，亦可以試算放假後今個月預計可袋幾多。">
   <title>出糧街機 · 打工人出糧台</title>
   <link rel="icon" href="assets/coin.png" type="image/png">
-  <link rel="stylesheet" href="style.css">
-  <script defer src="payroll.js"></script>
-  <script defer src="icons.js"></script>
-  <script defer src="locales.js"></script>
-  <script defer src="destinations.js"></script>
-  <script defer src="leave.js"></script>
-  <script defer src="pin.js"></script>
-  <script defer src="rewards.js"></script>
-  <script defer src="collection.js"></script>
-  <script defer src="app.js"></script>
+  <link rel="stylesheet" href="style.css?v=126f76a47a">
+  <script defer src="payroll.js?v=66da2503a9"></script>
+  <script defer src="icons.js?v=bc249b56df"></script>
+  <script defer src="locales.js?v=5dc461c962"></script>
+  <script defer src="life-copy.js?v=0e5734c555"></script>
+  <script defer src="destinations.js?v=f9ad13d4b2"></script>
+  <script defer src="leave.js?v=8afd710844"></script>
+  <script defer src="pin.js?v=8b5ba85dee"></script>
+  <script defer src="rewards.js?v=255b67fbda"></script>
+  <script defer src="treats.js?v=c007c2812f"></script>
+  <script defer src="collection.js?v=0c96900824"></script>
+  <script defer src="app.js?v=c40cd696d5"></script>
 </head>
 <body>
   <header class="topbar">
@@ -51,6 +53,9 @@
       </div>
       <div class="intro-tools">
         <time id="today" class="today"><canvas data-pixel="calendar" aria-hidden="true"></canvas><span></span></time>
+        <button type="button" class="collection-launch lunch-launch" id="lunch-button" aria-haspopup="dialog" aria-controls="treat-dialog">
+          <canvas data-pixel="meal" aria-hidden="true"></canvas><span id="lunch-label">準備食飯</span>
+        </button>
         <button type="button" class="collection-launch" id="collection-shortcut" aria-haspopup="dialog" aria-controls="milestones">
           <canvas data-pixel="bag" aria-hidden="true"></canvas><span id="collection-shortcut-label">成就道具袋</span>
         </button>
@@ -96,10 +101,20 @@
         </div>
         <div class="meme-foot">
           <p id="meme-quote">「鍵盤一響，黃金萬兩。」</p>
+          <button type="button" class="channel-button inline-pin" id="cat-pin-button" aria-pressed="false"><canvas data-pixel="popout" aria-hidden="true"></canvas><span id="cat-pin-label">置頂小窗</span></button>
           <button id="channel-button" type="button" class="channel-button" aria-label="迷因轉台"><canvas data-pixel="shuffle" aria-hidden="true"></canvas>轉台</button>
         </div>
       </section>
     </div>
+
+    <dialog class="dialog" id="pin-help" aria-labelledby="pin-help-title">
+      <div class="dialog-head"><h2 id="pin-help-title"><canvas data-pixel="popout" aria-hidden="true"></canvas>置頂陪工小窗</h2><button type="button" class="icon-button" id="pin-dismiss" aria-label="關閉小窗說明"><canvas data-pixel="cross" aria-hidden="true"></canvas></button></div>
+      <p class="dialog-copy" id="pin-help-message"></p>
+      <div class="pin-stage"><canvas id="pin-canvas" width="800" height="300" aria-hidden="true" hidden></canvas><video id="pin-preview" controls muted playsinline preload="metadata"></video></div>
+      <p id="pin-state" class="pin-state" role="status"></p>
+      <div class="pin-options"><button type="button" class="action-primary" id="retry-pin-video" hidden></button><button type="button" class="action-secondary" id="pin-cat"></button></div>
+      <button type="button" class="text-button regular-popup" id="ordinary-popup">開普通小窗</button>
+    </dialog>
 
     <section class="stats-grid" aria-label="薪金數據">
       <article class="panel stat stat-lilac">
@@ -184,10 +199,23 @@
     <div class="destination-grid" id="destination-options"></div>
   </dialog>
 
-  <dialog class="dialog" id="pin-help" aria-labelledby="pin-help-title">
-    <div class="dialog-head"><h2 id="pin-help-title"><canvas data-pixel="popout" aria-hidden="true"></canvas>置頂陪工小窗</h2><button type="button" class="icon-button" data-close aria-label="關閉小窗說明"><canvas data-pixel="cross" aria-hidden="true"></canvas></button></div>
-    <p class="dialog-copy" id="pin-help-message"></p>
-    <div class="dialog-buttons"><button type="button" class="action-secondary" id="ordinary-popup">開普通小窗</button><button type="button" class="action-primary" id="retry-pin-video" hidden>用影片畫中畫</button></div>
+  <dialog class="dialog treat-dialog" id="treat-dialog" aria-labelledby="treat-title">
+    <div class="dialog-head"><h2 id="treat-title"></h2><button class="icon-button" type="button" data-close aria-label="關閉"><canvas data-pixel="cross" aria-hidden="true"></canvas></button></div>
+    <div class="treat-board">
+      <div class="treat-cat"><div class="reaction-visual" data-action="snack" aria-hidden="true"><span class="reaction-sprite"></span><canvas class="reaction-prop"></canvas></div></div>
+      <div><h3 id="treat-name"></h3><p id="treat-cheer"></p></div>
+    </div>
+    <div class="treat-ticket">
+      <div class="treat-figures">
+        <div><span id="treat-earned-label"></span><strong id="treat-earned"></strong></div>
+        <div><label id="treat-price-label" for="treat-price"></label><div class="treat-price-wrap"><span id="treat-currency"></span><input type="number" id="treat-price" min=".01" max="999999.99" step=".01" inputmode="decimal" aria-describedby="treat-price-hint"></div></div>
+      </div>
+      <p class="treat-time" id="treat-minutes"></p><p id="treat-portions"></p>
+    </div>
+    <p class="treat-hint" id="treat-price-hint"></p>
+    <div class="treat-actions"><a class="action-primary" id="treat-provider" target="_blank" rel="noopener noreferrer"></a><button class="action-secondary" type="button" id="treat-log"></button></div>
+    <p class="treat-history" id="treat-history"></p>
+    <div class="treat-notice"><span role="status" id="treat-status"></span><button class="text-button" type="button" id="treat-undo" hidden></button></div>
   </dialog>
 
   <dialog class="dialog settings-dialog" id="settings" aria-labelledby="settings-title">
@@ -233,6 +261,10 @@
     </div>
     <div id="catalog-panel" class="collection-panel" role="tabpanel" aria-labelledby="catalog-tab"><ol id="goal-list" class="reward-catalog"></ol></div>
     <div id="bag-panel" class="collection-panel" role="tabpanel" aria-labelledby="bag-tab" hidden>
+      <section class="bag-theater" id="bag-theater" aria-labelledby="theater-title" hidden>
+        <div class="reaction-visual" data-action="snack" aria-hidden="true"><span class="reaction-sprite"></span><canvas class="reaction-prop"></canvas></div>
+        <div class="theater-info"><h3 id="theater-title"></h3><p id="theater-scene"></p><div class="scene-choices" id="scene-choices"></div><button class="text-button" type="button" id="theater-treat"></button></div>
+      </section>
       <p id="bag-empty"></p>
       <ul id="bag-items" class="bag-grid"></ul>
     </div>

@@ -52,6 +52,7 @@ function visit(url, storage) {
     requestAnimationFrame() {}, cancelAnimationFrame() {}, clearInterval() {},
     mountPinnedCompanion: () => ({ prime() {} }), mountLeavePlanner: () => () => {},
     mountCollection: () => ({ update() {}, open() {} }),
+    mountTreats: () => ({ update() {}, open() {} }),
   };
   const { region, destination } = vm.runInNewContext(scripts + "\nDestinations", context);
   function choose(button, code) {

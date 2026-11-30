@@ -124,3 +124,45 @@ test("storage failures and malformed bags never create free inventory or announc
   assert.deepEqual(shared.rows.get(key), invalid);
   await assert.rejects(tab(undefined).redeem("zh-HK", false, tea, () => 50), /unavailable/);
 });
+
+test("two tabs share one legacy snack, retain its unlock and never refund its price", async () => {
+  const db = database(), shop = tab(db);
+  db.rows.set(JSON.stringify(["zh-HK", "personal"]), { [tea.id]: { count: 1, spent: 20 } });
+  const sip = () => shop.use("zh-HK", false, tea, "sip", () => 40);
+  assert.deepEqual((await Promise.all([sip(), sip()])).map(x => x.status).sort(), ["empty", "ok"]);
+  let wallet = view(40, await shop.load("zh-HK", false));
+  assert.equal(wallet.available, 20);
+  assert.equal(wallet.quantity, 0);
+  assert.equal(wallet.tried[tea.id], true);
+  await shop.redeem("zh-HK", false, tea, () => 40);
+  wallet = view(40, await shop.load("zh-HK", false));
+  assert.equal(wallet.counts[tea.id], 1);
+  assert.equal(wallet.available, 0);
+  assert.equal(wallet.tried[tea.id], true);
+});
+
+test("a souvenir can be played with repeatedly in its own profile", async () => {
+  const shop = tab(database()), fish = { id: "red-fish", value: 100 };
+  await shop.redeem("zh-HK", false, fish, () => 100);
+  for (let i = 0; i < 2; i++) {
+    assert.equal((await shop.use("zh-HK", false, fish, "play", () => 100)).status, "ok");
+  }
+  const wallet = view(100, await shop.load("zh-HK", false));
+  assert.equal(wallet.quantity, 1);
+  assert.equal(wallet.tried[fish.id], true);
+  assert.equal((await shop.use("zh-HK", false, fish, "play", () => null)).status, "profile-changed");
+  assert.equal((await shop.use("zh-HK", true, fish, "play", () => 100)).status, "empty");
+});
+
+test("real-life receipts are opt-in, idempotent, reversible and independent of the virtual bag", async () => {
+  const shop = tab(database()), profile = () => 0, id = "order-a";
+  const record = () => shop.recordTreat("zh-HK", true, { id, item: "lunch", cents: 5550 }, profile);
+  await Promise.all([record(), record()]);
+  assert.equal((await shop.loadTreats("zh-HK", true)).length, 1);
+  assert.equal((await shop.loadTreats("zh-HK", false)).length, 0);
+  assert.equal(view(60, await shop.load("zh-HK", true)).available, 60);
+  assert.equal((await shop.recordTreat("zh-HK", true, { id: "b", item: "lunch", cents: 100 }, () => null)).status, "profile-changed");
+  await assert.rejects(shop.recordTreat("zh-HK", true, { id: "c", item: "lunch", cents: -10 }, profile));
+  await shop.undoTreat("zh-HK", true, id, profile);
+  assert.equal((await shop.loadTreats("zh-HK", true)).length, 0);
+});
