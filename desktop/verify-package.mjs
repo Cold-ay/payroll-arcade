@@ -23,14 +23,15 @@ for (const flag of ["RunAsNode", "EnableNodeOptionsEnvironmentVariable", "Enable
 for (const flag of ["OnlyLoadAppFromAsar", "EnableEmbeddedAsarIntegrityValidation"])
   assert.equal(fuses[FuseV1Options[flag]], FuseState.ENABLE, flag);
 console.log("Verified five security fuses:", platform, arch);
-if (platform === process.platform && arch === process.arch) {
+if (platform === process.platform && (arch === process.arch || process.argv[4] === "--launch")) {
   const testProfile = await mkdtemp(path.join(tmpdir(), "arcade-package-check-"));
   const exe = platform === "darwin" ? path.join(app, "Contents", "MacOS", productName) : app;
   const child = spawn(exe, ["--user-data-dir=" + testProfile], { stdio: "inherit" });
   const stopped = once(child, "exit");
   try {
     let ready = false;
-    for (let i = 0; i < 120; i++) {
+    const deadline = Date.now() + 90_000;
+    while (Date.now() < deadline) {
       if (child.exitCode !== null || child.signalCode !== null)
         throw Error("The packaged app exited during startup");
       try {
@@ -48,8 +49,10 @@ if (platform === process.platform && arch === process.arch) {
       }
       await delay(150);
     }
-    assert.ok(ready, "packaged cat and its loopback bridge started");
-    console.log("Launched the packaged app with an isolated profile:", platform, arch);
+    assert.ok(ready, "the packaged cat renderer requested its paycheck and the local bridge responded");
+    await delay(350);
+    assert.ok(child.exitCode === null && child.signalCode === null, "packaged cat stayed open");
+    console.log("Launched the packaged renderer and bridge with an isolated profile:", platform, arch);
   } finally {
     child.kill();
     const force = setTimeout(() => child.kill("SIGKILL"), 3000);

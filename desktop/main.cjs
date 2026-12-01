@@ -234,7 +234,6 @@ async function start() {
   const port = await bridge.listen(
     Number.isInteger(prefs.port) && prefs.port >= 1024 && prefs.port <= 65535 ? prefs.port : 0,
   );
-  save({ ...prefs, port });
   const old = prefs.bounds;
   const bounds = boundsFor(
     prefs.size,
@@ -275,7 +274,12 @@ async function start() {
   const petUrl = pathToFileURL(petPage).href;
   const trusted = (e) =>
     e.sender === win.webContents && e.senderFrame === win.webContents.mainFrame && e.senderFrame.url === petUrl;
-  ipcMain.handle("pet-initial", (e) => (trusted(e) ? profile() : null));
+  ipcMain.handle("pet-initial", (e) => {
+    if (!trusted(e)) return null;
+    // Persist a new port only once the cat renderer has loaded and requested its paycheck.
+    if (prefs.port !== port) save({ ...prefs, port });
+    return profile();
+  });
   const handle = (name, fn) =>
     ipcMain.on(name, (e, arg) => {
       if (trusted(e)) fn(arg);
