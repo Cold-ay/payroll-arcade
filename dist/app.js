@@ -4,6 +4,14 @@
   const region = activeRegion;
   const destination = activeDestination;
   const rosterCopy = ArcadeRosterCopy.get(region.code);
+  const payOptions = {
+    hourly: { name: "時薪", amount: "每小時人工", unit: "／小時", rule: "每個計薪鐘都跟呢個時薪，短更長更按時間計。" },
+    daily: { name: "日薪", amount: "每更日薪", unit: "／更",
+      rule: "每更慢慢儲滿一份日薪。手動打卡按每日工時攤分，計足就收工。",
+      rosterRule: "每更慢慢儲滿一份日薪。按當日更表工時攤分，長更短更都係一份。" },
+    monthly: { name: "月薪", amount: "每月人工", unit: "／月", rule: "月薪按每月工作日數同每日工時攤分。",
+      rosterRule: "月薪按今個月每週更表嘅原定工時攤分。" },
+  };
   const t = source => region.t(source);
   const regional = (cantonese, taiwan, english) =>
     region.code === "en-US" ? english : region.code === "zh-TW" ? taiwan : cantonese;
@@ -69,8 +77,8 @@
   if (!usableStorage) $("privacy").lastElementChild.textContent = t("資料暫存喺呢個分頁");
   function leavePay() {
     if (!state.rosterClock) return state.pay;
-    const hours = state.roster.minutes / 60, days = Roster.monthBase(state.roster, Roster.key(new Date())) / state.roster.minutes;
-    return { ...state.pay, rosterHours: hours, rosterDays: days };
+    const now = Date.now(), month = Roster.month(state.roster, state.pay, Roster.key(new Date(now)), now);
+    return { ...state.pay, rosterHours: state.roster.minutes / 60, rosterEstimate: month };
   }
   const refreshRoster = mountRoster(() => state, transact, region, cash);
   const refreshLeave = mountLeavePlanner(leavePay, readKey, writeKey, cash, region, ledgerKey("payroll-arcade.leave.v1"));
@@ -119,7 +127,9 @@
     const switchedProfile = state.demo !== updated.demo;
     const oldPay = state.pay, oldPlan = state.roster, wasAuto = Boolean(state.rosterClock);
     state = updated;
-    if (oldPlan !== state.roster || wasAuto !== Boolean(state.rosterClock) || oldPay.salary !== state.pay.salary || oldPay.days !== state.pay.days || oldPay.hours !== state.pay.hours) refreshLeave();
+    const ratesChanged = PayRates.basis(oldPay) !== PayRates.basis(state.pay) || oldPay.salary !== state.pay.salary ||
+      oldPay.days !== state.pay.days || oldPay.hours !== state.pay.hours;
+    if (ratesChanged || oldPlan !== state.roster || wasAuto !== Boolean(state.rosterClock)) refreshLeave();
     if (switchedProfile) previousGoal = goalCount(Payroll.snapshot(state, Date.now()).total);
     refreshControls();
     paint(Date.now(), true);
@@ -243,13 +253,12 @@
     const precision = Math.min(15, Math.max(6, 1 - Math.floor(Math.log10(msRate || 1))));
     text("ms-rate", "+" + region.symbol + (run ? msRate : 0).toFixed(precision));
     setStat("hourly", rate);
-    const monthly = region.symbol + grouped.format(state.pay.salary);
-    const { days, hours } = state.pay;
-    text("profile-note", (state.demo ? t("試玩") : "") + (auto ? monthly + " · " + rosterCopy.autoActive : regional(
-      `月薪 ${monthly} · 每月 ${days} 日 · 每日 ${hours} 小時`,
-      `月薪 ${monthly} · 每月 ${days} 天 · 每天 ${hours} 小時`,
-      `${monthly}/month · ${days} days/month · ${hours} h/day`
-    )));
+    const { salary, days, hours } = state.pay;
+    const job = t(PayRates.employment(state.pay) === "part-time" ? "兼職" : "全職");
+    const rateLabel = t(payOptions[PayRates.basis(state.pay)].name) + " " + region.symbol + grouped.format(salary);
+    const scheduleLabel = auto ? rosterCopy.autoActive : regional(
+      `每月 ${days} 日 · 每日 ${hours} 小時`, `每月 ${days} 天 · 每天 ${hours} 小時`, `${days} days/month · ${hours} h/day`);
+    text("profile-note", (state.demo ? t("試玩") : "") + [job, rateLabel, scheduleLabel].join(" · "));
   }
   function updateGoals(total) {
     const count = goalCount(total);
@@ -275,25 +284,51 @@
     previousGoal = count;
   }
 
+  const payForm = $("settings-form");
+  let draftBasis, draftAmounts;
   function openSettings() {
-    const { salary, days, hours, autoStop } = state.pay;
-    $("salary").value = salary; $("days").value = days; $("hours").value = hours; $("auto-stop").checked = autoStop;
+    if ($("settings").open) return;
+    const pay = state.pay;
+    draftBasis = PayRates.basis(pay); draftAmounts = {};
+    payForm.elements.basis.value = draftBasis;
+    payForm.elements.employment.value = PayRates.employment(pay);
+    $("salary").value = pay.salary; $("days").value = pay.days; $("hours").value = pay.hours; $("auto-stop").checked = pay.autoStop;
     text("settings-copy", t(state.demo ? "而家係試玩模式。填入自己嘅人工，今更收入就會由零開始計。" : "新時薪由儲存嗰刻開始計，之前賺落嘅收入會保留。"));
     text("save-pay", t(state.demo ? "儲存並開工" : "儲存設定"));
-    $("manual-pay-fields").hidden = $("manual-stop-field").hidden = Boolean(state.rosterClock);
     refreshPreview();
     $("settings").showModal();
   }
   function readForm() {
-    return { salary: $("salary").valueAsNumber, days: $("days").valueAsNumber, hours: $("hours").valueAsNumber, autoStop: $("auto-stop").checked };
+    return { employment: payForm.elements.employment.value, basis: payForm.elements.basis.value,
+      salary: $("salary").valueAsNumber, days: $("days").valueAsNumber, hours: $("hours").valueAsNumber, autoStop: $("auto-stop").checked };
   }
   function refreshPreview() {
+    const basis = payForm.elements.basis.value, auto = Boolean(state.rosterClock);
+    if (basis !== draftBasis) {
+      // A monthly salary is never silently reinterpreted as an hourly or daily quote.
+      draftAmounts[draftBasis] = $("salary").value;
+      $("salary").value = draftAmounts[basis] ?? "";
+      draftBasis = basis;
+    }
     const pay = readForm();
-    text("rate-preview", Payroll.validPay(pay) ? cash(state.rosterClock ? pay.salary * 60 / Roster.monthBase(state.roster, Roster.key(new Date())) : Payroll.perHour(pay)) : "—");
+    const option = payOptions[basis];
+    text("pay-amount-label", t(option.amount));
+    text("pay-unit", t(option.unit));
+    text("pay-rule", t(auto && option.rosterRule ? option.rosterRule : option.rule));
+    $("manual-pay-fields").hidden = auto;
+    $("manual-stop-field").hidden = auto || basis === "daily";
+    text("preview-month-label", t(auto ? "按更表預計本月收入" : "按打卡設定預計月入"));
+    if (!Payroll.validPay(pay)) {
+      text("rate-preview", "—"); text("pay-month-preview", "—"); return;
+    }
+    const month = auto ? Roster.month(state.roster, pay, Roster.key(new Date()), Date.now()) : null;
+    text("rate-preview", cash(month?.hourly ?? Payroll.perHour(pay)));
+    text("pay-month-preview", cash(month?.forecast ?? PayRates.monthly(pay)));
   }
   $("settings-button").addEventListener("click", openSettings);
   $("profile-note").addEventListener("click", openSettings);
-  $("settings-form").addEventListener("input", refreshPreview);
+  payForm.addEventListener("input", refreshPreview);
+  payForm.addEventListener("change", refreshPreview);
   $("settings-form").addEventListener("submit", async event => {
     event.preventDefault();
     const pay = readForm();
@@ -519,6 +554,13 @@
   updateSoundButton();
   applyCompanion();
   adopt(state);
+  if (location.hash === "#settings") openSettings();
+  window.addEventListener("hashchange", () => { if (location.hash === "#settings") openSettings(); });
+  $("settings").addEventListener("close", () => {
+    if (location.hash !== "#settings") return;
+    try { history.replaceState(null, "", location.pathname + location.search); }
+    catch { location.hash = ""; }
+  });
   if (location.hash === "#collection") collection.open("catalog");
   if (location.hash === "#lunch") treats.open();
 })();

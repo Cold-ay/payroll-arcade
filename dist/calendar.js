@@ -16,7 +16,7 @@ function mountRoster(getState, transact, region, cash) {
   const today = () => Roster.key(new Date());
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
   let selected = today(), page = Roster.first(selected), lastToday = selected, editor;
-  let defaultHours, defaultPlan, drawnPlan, drawnPage, drawnSalary, drawnAt = -Infinity;
+  let defaultHours, defaultPlan, drawnPlan, drawnPage, drawnPay, drawnAt = -Infinity;
   function planOf(state) {
     if (state.roster) return state.roster;
     if (defaultHours !== state.pay.hours) { defaultHours = state.pay.hours; defaultPlan = Roster.defaults(state.pay); }
@@ -28,7 +28,11 @@ function mountRoster(getState, transact, region, cash) {
     "percent-label":"percent", cancel:"cancel", save:"save", reset:"resetDay" };
   for (const [id, field] of Object.entries(labels)) text(id, c[field]);
   for (const [id, label] of [["prev",c.previous],["next",c.next],["close",c.close]]) { $(id).setAttribute("aria-label", label); $(id).title = label; }
-  text("formula", c.formula + " " + c.tz + (zone ? " · " + zone : ""));
+  const formulas = {
+    hourly: region.t("每更收入按時薪乘以計薪時數計算。全薪假照計，部分有薪假按所填比例計。"),
+    daily: region.t("完成一更有一份日薪，長短更都按該更時段逐步入帳。全薪假照計，部分有薪假按所填比例計。"),
+    monthly: c.formula,
+  };
   for (const n of weekdays) {
     const d = weekdayDate(n), label = document.createElement("label"), input = document.createElement("input");
     const day = document.createElement("span"); day.textContent = tinyWeek.format(d); $("weekdays").append(day);
@@ -59,24 +63,32 @@ function mountRoster(getState, transact, region, cash) {
     $("days").replaceChildren(frag);
     text("month", monthName.format(Roster.date(page)));
   }
-  function drawSelected(plan, salary) {
-    const s = Roster.day(plan, salary, selected);
+  function drawSelected(plan, pay) {
+    const s = Roster.day(plan, pay, selected);
     text("date", longDate.format(Roster.date(selected)));
     text("kind", c.kinds[s.kind]); $("kind").dataset.kind = s.kind;
     text("period", s.kind === "off" ? "" : period(s) + (s.kind === "partial" ? " · " + num.format(s.percent) + "%" : ""));
     text("day-pay", cash(s.amount)); $("edit").setAttribute("aria-label", c.editDay + " · " + longDate.format(Roster.date(selected)));
   }
   function refresh(force = false) {
-    const state = getState(), plan = planOf(state), salary = state.pay.salary, now = Date.now(), nowKey = Roster.key(new Date(now));
+    const state = getState(), plan = planOf(state), pay = state.pay, now = Date.now(), nowKey = Roster.key(new Date(now));
     const changedDay = lastToday !== nowKey;
     if (changedDay && selected === lastToday && !$("dialog").open) { selected = nowKey; page = Roster.first(selected); }
-    const redraw = force || changedDay || drawnPlan !== plan || drawnPage !== page || drawnSalary !== salary;
-    if (redraw) { drawGrid(plan, nowKey); drawSelected(plan, salary); }
-    if (redraw || now - drawnAt >= 30000) {
-      drawnAt = now; const m = Roster.month(plan, salary, page, now);
-      text("forecast", cash(m.forecast)); text("earned", cash(m.accrued)); text("hours", num.format(m.workHours) + " " + c.hourUnit); text("hourly", cash(m.hourly));
+    const redraw = force || changedDay || drawnPlan !== plan || drawnPage !== page || drawnPay !== pay;
+    if (redraw) {
+      drawGrid(plan, nowKey); drawSelected(plan, pay);
+      text("formula", formulas[PayRates.basis(pay)] + " " + c.tz + (zone ? " · " + zone : ""));
     }
-    drawnPlan = plan; drawnPage = page; drawnSalary = salary; lastToday = nowKey;
+    if (redraw || now - drawnAt >= 30000) {
+      drawnAt = now;
+      const m = Roster.month(plan, pay, page, now);
+      const daily = PayRates.basis(pay) === "daily";
+      text("forecast", cash(m.forecast)); text("earned", cash(m.accrued));
+      text("hours", num.format(m.workHours) + " " + c.hourUnit);
+      text("hourly-label", daily ? region.t("每更日薪") : c.hourly);
+      text("hourly", cash(daily ? pay.salary : m.hourly));
+    }
+    drawnPlan = plan; drawnPage = page; drawnPay = pay; lastToday = nowKey;
     text("mode", state.rosterClock ? c.autoActive : c.manualActive);
     text("toggle", state.rosterClock ? c.autoOff : c.autoOn);
     $("toggle").setAttribute("aria-pressed", String(Boolean(state.rosterClock)));
@@ -88,7 +100,7 @@ function mountRoster(getState, transact, region, cash) {
       const previous = $("days").querySelector('[data-date="' + old + '"]');
       if (previous) { previous.tabIndex = -1; previous.setAttribute("aria-pressed", "false"); }
       const cell = $("days").querySelector('[data-date="' + k + '"]'); cell.tabIndex = 0; cell.setAttribute("aria-pressed", "true");
-      const s = getState(); drawSelected(planOf(s), s.pay.salary);
+      const s = getState(); drawSelected(planOf(s), s.pay);
     }
     if (focus) $("days").querySelector('[data-date="' + k + '"]').focus();
   }

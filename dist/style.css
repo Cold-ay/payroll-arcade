@@ -623,3 +623,24 @@ body.companion .calendar-panel {display:none}
 .pet-reply {font-size:.8rem;line-height:1.5;color:var(--purple);margin-top:7px}
 #pin-preview {image-rendering:pixelated}
 @media(max-width:390px){.month-toolbar{gap:3px}.month-toolbar h3{min-width:0;font-size:.88rem}.month-toolbar>div{gap:3px;flex:none}.month-toolbar button{padding:2px 5px;white-space:nowrap}.month-toolbar .cal-arrow{min-width:24px}.cal-days button span{line-height:1.1}}
+
+.settings-dialog .pay-options { margin:0 0 15px; padding:0; border:0; min-width:0; }
+.pay-options legend { padding:0; margin-bottom:7px; font-size:.875rem; font-weight:700; }
+.pay-choices { display:flex; gap:3px; padding:3px; border:1px solid #45494b; border-radius:7px; background:#121416; }
+.settings-dialog .pay-choices label { position:relative; flex:1; min-width:0; margin:0; cursor:pointer; }
+.pay-choices input { position:absolute; width:1px; height:1px; margin:0; opacity:0; }
+.pay-choices span { display:grid; place-items:center; min-height:34px; padding:4px; border:1px solid transparent; border-radius:4px; color:#bfc3c3; }
+.pay-choices input:checked + span { background:#303b28; border-color:#748e58; color:var(--lime); }
+.pay-choices input:focus-visible + span { outline:2px solid var(--cyan); outline-offset:-2px; }
+.pay-rule { margin:6px 0 12px; color:#b6baba; font-size:.82rem; line-height:1.5; }
+.settings-estimate { display:grid; gap:8px; margin:15px 0; padding:11px 0; border-block:1px solid #3b3e3e; color:#c7cac6; font-size:.875rem; }
+.settings-estimate div { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+.settings-estimate dd { margin:0; color:var(--lime); font:700 .96rem var(--mono); overflow-wrap:anywhere; }
+.settings-dialog[open] { display:flex; flex-direction:column; width:min(460px,calc(100% - 24px)); padding:clamp(15px,2.5vw,22px); overflow:hidden; }
+.settings-dialog .dialog-head { flex:none; }
+#settings-form { display:flex; flex-direction:column; min-height:0; }
+.settings-fields { overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; padding-inline:3px; margin-inline:-3px; }
+.settings-fields .dialog-copy { margin-bottom:10px; }
+.settings-fields .pay-options { margin-bottom:11px; }
+.settings-fields .settings-estimate { margin:12px 0 3px; }
+#save-pay { flex:none; margin-top:10px; }

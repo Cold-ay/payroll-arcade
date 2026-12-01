@@ -2,25 +2,27 @@
 const Payroll = (() => {
   "use strict";
   const roster = typeof Roster === "undefined" ? require("./roster.js") : Roster;
+  const rates = typeof PayRates === "undefined" ? require("./pay-rates.js") : PayRates;
   const HOUR = 3_600_000;
   const samplePay = { salary: 24000, days: 22, hours: 8, autoStop: true };
   const sampleElapsed = (98 * 60 + 42) * 1000;
 
-  function validPay(pay) {
-    return pay && Number.isFinite(pay.salary) && pay.salary >= 0.01 && pay.salary <= 99999999.99 &&
-      Number.isInteger(pay.days) && pay.days >= 1 && pay.days <= 31 &&
-      Number.isFinite(pay.hours) && pay.hours >= 0.25 && pay.hours <= 24 &&
-      typeof pay.autoStop === "boolean";
-  }
-
-  function perHour(pay) {
-    return pay.salary / (pay.days * pay.hours);
-  }
+  const validPay = rates.valid, perHour = rates.hourly;
 
   function shiftOutlook(state, view) {
     if (state.rosterClock) return view.remaining;
     const hoursLeft = state.status === "finished" ? 0 : Math.max(0, state.pay.hours - view.elapsed / HOUR);
     return hoursLeft * perHour(state.pay);
+  }
+
+  // Without specific dates, a day of extra leave uses the average scheduled working day.
+  function leaveSchedule(pay) {
+    const month = pay.rosterEstimate;
+    const days = month?.workDays ?? pay.rosterDays ?? pay.days;
+    const dayHours = month?.workDays ? month.workHours / month.workDays : pay.rosterHours ?? pay.hours;
+    const hours = month?.workHours ?? days * dayHours;
+    const basePay = month?.forecast ?? rates.monthly(pay, days, dayHours);
+    return { days, dayHours, hours, basePay, workPay: month?.workPay ?? basePay };
   }
 
   // A hypothetical month is independent of the shift ledger and uses the employee's chosen paid percentage.
@@ -29,15 +31,15 @@ const Payroll = (() => {
         !["days", "hours"].includes(plan.unit) || !["paid", "partial", "unpaid"].includes(plan.kind)) return null;
     const paid = plan.kind === "partial" ? plan.percent : plan.kind === "paid" ? 100 : 0;
     if (!Number.isFinite(paid) || paid < 0 || paid > 100) return null;
-    const dayHours = pay.rosterHours ?? pay.hours;
-    const monthHours = (pay.rosterDays ?? pay.days) * dayHours;
+    const { dayHours, hours: monthHours, basePay, workPay } = leaveSchedule(pay);
     const hours = plan.unit === "days" ? plan.duration * dayHours : plan.duration;
     if (hours > monthHours + 1e-8) return null;
     const leaveHours = Math.min(monthHours, hours);
-    const fraction = leaveHours / monthHours;
-    const salaryCents = Math.round(pay.salary * 100);
-    const workCents = Math.round(salaryCents * (1 - fraction));
-    const totalCents = Math.round(salaryCents * (1 - fraction * (1 - paid / 100)));
+    const fraction = monthHours ? leaveHours / monthHours : 0;
+    const salaryCents = Math.round(basePay * 100);
+    const initialWorkCents = Math.min(salaryCents, Math.round(workPay * 100));
+    const workCents = Math.round(initialWorkCents * (1 - fraction));
+    const totalCents = salaryCents - initialWorkCents + Math.round(initialWorkCents * (1 - fraction * (1 - paid / 100)));
     return {
       hours: leaveHours, paid, workPay: workCents / 100, leavePay: (totalCents - workCents) / 100,
       change: (salaryCents - totalCents) / 100, monthPay: totalCents / 100,
@@ -45,7 +47,7 @@ const Payroll = (() => {
   }
 
   function create(now, pay = samplePay, demo = true) {
-    const elapsed = demo ? sampleElapsed : 0;
+    const elapsed = demo ? (rates.basis(pay) === "daily" ? Math.min(sampleElapsed, pay.hours * HOUR) : sampleElapsed) : 0;
     return {
       version: 1, demo, pay: { ...pay }, status: "running", prior: 0,
       earned: elapsed * perHour(pay) / HOUR, elapsed, started: now,
@@ -65,11 +67,12 @@ const Payroll = (() => {
     if (state.rosterClock) return roster.live(state, now);
     const duration = state.status === "running" ? Math.max(0, now - state.started) : 0;
     const left = Math.max(0, Math.round(state.pay.hours * HOUR) - state.elapsed);
-    const effective = state.pay.autoStop ? Math.min(duration, left) : duration;
+    const cap = state.pay.autoStop || rates.basis(state.pay) === "daily";
+    const effective = cap ? Math.min(duration, left) : duration;
     const earned = state.earned + effective * perHour(state.pay) / HOUR;
     return {
       earned, elapsed: state.elapsed + effective, total: state.prior + earned,
-      due: state.status === "running" && state.pay.autoStop && duration >= left,
+      due: state.status === "running" && cap && duration >= left,
     };
   }
 
@@ -121,6 +124,6 @@ const Payroll = (() => {
     return settleIfDue(updated, now);
   }
 
-  return { HOUR, valid, validPay, perHour, shiftOutlook, leaveEstimate, applyRoster, create, snapshot, settleIfDue, changeStatus, changePay };
+  return { HOUR, valid, validPay, perHour, shiftOutlook, leaveSchedule, leaveEstimate, applyRoster, create, snapshot, settleIfDue, changeStatus, changePay };
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = Payroll;

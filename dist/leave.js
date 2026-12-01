@@ -26,8 +26,8 @@ function mountLeavePlanner(getPay, readKey, writeKey, cash, region, key) {
     const partial = kind.value === "partial";
     const plan = { duration: duration.valueAsNumber, unit: unit.value, kind: kind.value, percent: percent.valueAsNumber };
     const result = Payroll.leaveEstimate(pay, plan);
-    const days = pay.rosterDays ?? pay.days;
-    const limit = unit.value === "days" ? days : days * (pay.rosterHours ?? pay.hours);
+    const schedule = Payroll.leaveSchedule(pay);
+    const limit = unit.value === "days" ? schedule.days : schedule.hours;
     const unitName = unit.value === "days" ? t("個工作日") : t("小時");
     duration.max = limit;
     $("percent-field").hidden = !partial;
@@ -46,7 +46,10 @@ function mountLeavePlanner(getPay, readKey, writeKey, cash, region, key) {
       const matches = unit.value in button.dataset && Number(button.dataset[unit.value]) === plan.duration;
       button.setAttribute("aria-pressed", String(matches));
     }
-    $("leave-base").textContent = cash(pay.salary);
+    $("leave-base").textContent = cash(schedule.basePay);
+    $("leave-method").textContent = t(pay.rosterEstimate ?
+      "由當月更表嘅預計收入起計，已排嘅假亦計在內。冇指定日期嘅試算會用平均一更嘅工時同收入。指定邊日放假，可以喺更表揀。" :
+      "按你設定嘅工作日數、工時同照薪比例估算。實際金額依公司計薪方式。試算期間，出糧台照常打卡。");
     $("leave-work").textContent = result ? cash(result.workPay) : "—";
     $("leave-paid").textContent = result ? cash(result.leavePay) : "—";
     $("leave-change").textContent = result ? cash(result.change) : "—";
@@ -75,7 +78,7 @@ function mountLeavePlanner(getPay, readKey, writeKey, cash, region, key) {
   }
   unit.addEventListener("change", () => {
     if (lastUnit !== unit.value && Number.isFinite(duration.valueAsNumber)) {
-      const pay = getPay(), hours = pay.rosterHours ?? pay.hours;
+      const hours = Payroll.leaveSchedule(getPay()).dayHours;
       const converted = unit.value === "hours" ? duration.valueAsNumber * hours : duration.valueAsNumber / hours;
       duration.value = Number(converted.toFixed(8));
     }

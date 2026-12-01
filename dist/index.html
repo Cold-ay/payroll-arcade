@@ -7,22 +7,23 @@
   <meta name="description" content="掛住出糧街機，睇住收入逐毫秒累積。有隻打字貓陪工，亦可以試算放假後今個月預計可袋幾多。">
   <title>出糧街機 · 打工人出糧台</title>
   <link rel="icon" href="assets/coin.png" type="image/png">
-  <link rel="stylesheet" href="style.css?v=623ec6986d">
-  <script defer src="roster.js?v=57157579a1"></script>
-  <script defer src="payroll.js?v=f558a351b9"></script>
+  <link rel="stylesheet" href="style.css?v=5ffd1f330e">
+  <script defer src="pay-rates.js?v=e018130d69"></script>
+  <script defer src="roster.js?v=e7209e8a77"></script>
+  <script defer src="payroll.js?v=1af6e6e793"></script>
   <script defer src="icons.js?v=bc249b56df"></script>
-  <script defer src="locales.js?v=5dc461c962"></script>
+  <script defer src="locales.js?v=c5b1e0a34f"></script>
   <script defer src="life-copy.js?v=0e5734c555"></script>
   <script defer src="destinations.js?v=bf5140ee72"></script>
-  <script defer src="leave.js?v=98c3c59984"></script>
+  <script defer src="leave.js?v=b2d9e3d3c0"></script>
   <script defer src="roster-copy.js?v=4eec95320f"></script>
-  <script defer src="calendar.js?v=f45104b4a2"></script>
+  <script defer src="calendar.js?v=426a0e253f"></script>
   <script defer src="pet.js?v=40cecdc390"></script>
   <script defer src="pin.js?v=ce81064caf"></script>
   <script defer src="rewards.js?v=255b67fbda"></script>
   <script defer src="treats.js?v=c007c2812f"></script>
   <script defer src="collection.js?v=0c96900824"></script>
-  <script defer src="app.js?v=e92435cb0a"></script>
+  <script defer src="app.js?v=5b7a60db99"></script>
 </head>
 <body>
   <header class="topbar">
@@ -187,8 +188,8 @@
       <p class="leave-note" id="leave-note" role="status"></p>
       <details class="leave-details">
         <summary>睇計算明細</summary>
-        <dl><div><dt>原定月薪</dt><dd id="leave-base">—</dd></div><div><dt>工作時段收入</dt><dd id="leave-work">—</dd></div><div><dt>休假期間收入</dt><dd id="leave-paid">—</dd></div><div><dt>與原定月薪相差</dt><dd id="leave-change">—</dd></div></dl>
-        <p>按你設定嘅工作日數、工時同照薪比例估算。實際金額依公司計薪方式。試算期間，出糧台照常打卡。</p>
+        <dl><div><dt>休假前預計月入</dt><dd id="leave-base">—</dd></div><div><dt>工作時段收入</dt><dd id="leave-work">—</dd></div><div><dt>休假期間收入</dt><dd id="leave-paid">—</dd></div><div><dt>與原定預算相差</dt><dd id="leave-change">—</dd></div></dl>
+        <p id="leave-method">按你設定嘅工作日數、工時同照薪比例估算。實際金額依公司計薪方式。試算期間，出糧台照常打卡。</p>
       </details>
     </section>
 
@@ -264,15 +265,25 @@
   <dialog class="dialog settings-dialog" id="settings" aria-labelledby="settings-title">
     <div class="dialog-head"><h2 id="settings-title"><canvas data-pixel="gear" aria-hidden="true"></canvas>薪金設定</h2><button type="button" class="icon-button" data-close aria-label="關閉薪金設定"><canvas data-pixel="cross" aria-hidden="true"></canvas></button></div>
     <form id="settings-form">
-      <p class="dialog-copy" id="settings-copy"></p>
-      <label for="salary">每月人工</label>
-      <div class="field-wrap"><span>HK$</span><input type="number" inputmode="decimal" id="salary" min="0.01" max="99999999.99" step="0.01" required></div>
-      <div class="form-row" id="manual-pay-fields">
-        <div><label for="days">每月工作日數</label><div class="field-wrap"><input type="number" inputmode="numeric" id="days" min="1" max="31" step="1" required><span>日</span></div></div>
-        <div><label for="hours">每日工時</label><div class="field-wrap"><input type="number" inputmode="decimal" id="hours" min="0.25" max="24" step="0.25" required><span>小時</span></div></div>
+      <div class="settings-fields">
+        <p class="dialog-copy" id="settings-copy"></p>
+        <fieldset class="pay-options"><legend>工作形式</legend>
+          <div class="pay-choices"><label><input type="radio" name="employment" value="full-time" checked><span>全職</span></label><label><input type="radio" name="employment" value="part-time"><span>兼職</span></label></div>
+        </fieldset>
+        <fieldset class="pay-options"><legend>計薪方式</legend>
+          <div class="pay-choices"><label><input type="radio" name="basis" value="hourly"><span>時薪</span></label><label><input type="radio" name="basis" value="daily"><span>日薪</span></label><label><input type="radio" name="basis" value="monthly" checked><span>月薪</span></label></div>
+        </fieldset>
+        <label id="pay-amount-label" for="salary">每月人工</label>
+        <div class="field-wrap"><span>HK$</span><input type="number" inputmode="decimal" id="salary" min="0.01" max="99999999.99" step="0.01" required aria-describedby="pay-rule"><span aria-hidden="true" id="pay-unit"></span></div>
+        <p class="pay-rule" id="pay-rule"></p>
+        <div class="form-row" id="manual-pay-fields">
+          <div><label for="days">每月工作日數</label><div class="field-wrap"><input type="number" inputmode="numeric" id="days" min="1" max="31" step="1" required><span>日</span></div></div>
+          <div><label for="hours">每日工時</label><div class="field-wrap"><input type="number" inputmode="decimal" id="hours" min="0.25" max="24" step="0.25" required><span>小時</span></div></div>
+        </div>
+        <label class="check-row" id="manual-stop-field"><input type="checkbox" id="auto-stop"><span>計滿每日工時就自動收工</span></label>
+        <dl class="settings-estimate"><div><dt>折算時薪</dt><dd id="rate-preview">—</dd></div>
+          <div><dt id="preview-month-label">按打卡設定預計月入</dt><dd id="pay-month-preview">—</dd></div></dl>
       </div>
-      <label class="check-row" id="manual-stop-field"><input type="checkbox" id="auto-stop"><span>計滿每日工時就自動收工</span></label>
-      <div class="pay-preview"><span>折算時薪</span><strong id="rate-preview">—</strong></div>
       <button class="action-primary dialog-action" id="save-pay" type="submit">儲存並開工</button>
     </form>
   </dialog>

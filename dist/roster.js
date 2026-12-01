@@ -1,7 +1,8 @@
 /* Civil dates own shifts. A shift crossing midnight keeps its starting month's pay rate. */
 const Roster = (() => {
   "use strict";
-  const MINUTE = 60000;
+  const rates = typeof PayRates === "undefined" ? require("./pay-rates.js") : PayRates;
+  const HOUR = 3600000;
   const kinds = ["work", "off", "paid", "partial", "unpaid"];
   const pad = n => String(n).padStart(2, "0");
   const key = date => date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate());
@@ -42,46 +43,57 @@ const Roster = (() => {
     months.set(id, minutes);
     return minutes;
   }
-  function day(p, salary, k) {
+  // The original numeric argument is a fixed monthly salary.
+  function contract(value) { return typeof value === "number" ? { salary: value } : value; }
+  function regularHourly(p, pay, k) {
+    return rates.hourly(pay, monthBase(p, k) / p.minutes, p.minutes / 60);
+  }
+  function day(p, value, k) {
+    const pay = contract(value), basis = rates.basis(pay);
     const s = slot(p, k);
     const weight = s.kind === "partial" ? s.percent / 100 : weights[s.kind];
     const start = date(k), end = date(k);
     start.setMinutes(s.start); end.setMinutes(s.start + s.minutes);
     // During a spring-forward gap civil times may normalize to the same instant.
     const duration = Math.max(0, +end - +start);
-    const hourly = salary * 60 / monthBase(p, k);
-    const amount = duration > 0 ? hourly * s.minutes / 60 * weight : 0;
-    return { ...s, key: k, startTime: +start, endTime: +end, duration, hourly, amount };
+    const hours = basis === "hourly" ? duration / HOUR : s.minutes / 60;
+    const hourly = basis === "daily" && duration ? pay.salary / (duration / HOUR) : regularHourly(p, pay, k);
+    const fullPay = basis === "daily" ? pay.salary : hourly * hours;
+    const amount = duration > 0 ? fullPay * weight : 0;
+    return { ...s, key: k, startTime: +start, endTime: +end, duration, hours, hourly, amount };
   }
   function portion(s, from, to) {
     if (!s.duration || s.kind === "off") return 0;
     return Math.max(0, Math.min(to, s.endTime) - Math.max(from, s.startTime));
   }
   function payFor(s, ms) { return s.amount && ms ? s.amount * ms / s.duration : 0; }
-  function month(p, salary, k, now) {
-    let forecast = 0, accrued = 0, workHours = 0;
+  function month(p, value, k, now) {
+    const pay = contract(value);
+    let forecast = 0, accrued = 0, workHours = 0, workDays = 0, workPay = 0;
     const start = first(k), end = first(k, 1);
     for (let i = start; i < end; i = add(i, 1)) {
-      const s = day(p, salary, i);
+      const s = day(p, pay, i);
       forecast += s.amount; accrued += payFor(s, portion(s, -Infinity, now));
-      if (s.kind === "work") workHours += s.minutes / 60;
+      if (s.kind === "work" && s.duration > 0) {
+        workDays++; workHours += s.hours; workPay += s.amount;
+      }
     }
-    return { forecast, accrued, workHours, hourly: salary * 60 / monthBase(p, k) };
+    return { forecast, accrued, workHours, workDays, workPay, hourly: regularHourly(p, pay, k) };
   }
   function active(s, now) { return s.kind !== "off" && now >= s.startTime && now < s.endTime; }
   const clocks = new WeakMap();
   function clockDay(state, now) {
     const stored = clocks.get(state);
     if (stored && now >= stored.start && now < stored.end) return stored;
-    const p = state.roster, salary = state.pay.salary, anchor = state.rosterClock;
+    const p = state.roster, pay = state.pay, anchor = state.rosterClock;
     const today = key(new Date(now)), previous = add(today, -1);
     // Cache all completed shifts before yesterday. At frame time only two adjacent shifts need evaluation.
     let past = 0;
     for (let k = add(key(new Date(anchor.since)), -1); k < previous; k = add(k, 1)) {
-      const s = day(p, salary, k);
+      const s = day(p, pay, k);
       past += payFor(s, portion(s, anchor.since, now));
     }
-    const entry = { start: +date(today), end: +date(add(today, 1)), past, yesterday: day(p, salary, previous), today: day(p, salary, today) };
+    const entry = { start: +date(today), end: +date(add(today, 1)), past, yesterday: day(p, pay, previous), today: day(p, pay, today) };
     clocks.set(state, entry);
     return entry;
   }
