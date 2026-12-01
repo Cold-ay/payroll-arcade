@@ -76,8 +76,48 @@ module.exports = async function smoke({ app, win, bridge, screen, profile, menu,
     await page("localStorage.setItem('payroll-arcade.shift.v1'," + JSON.stringify(JSON.stringify(state)) + ")");
     await board.loadURL("http://127.0.0.1:8000/?region=zh-HK&test=1#deskpet=" + bridge.invite());
     await until(() => page("document.querySelector('#desktop-dialog').open"), "pairing dialog");
+    // Drop the first acknowledgement after the desktop has accepted the invitation.
+    await page(`const directFetch = window.fetch;
+      window.fetch = async (...args) => {
+        const response = await directFetch(...args);
+        if (String(args[0]).endsWith('/sync') && response.ok) {
+          window.fetch = directFetch;
+          throw Error('Test lost acknowledgement');
+        }
+        return response;
+      }; void 0`);
     await page("document.querySelector('#desktop-connect').click()");
     await until(() => profile().state?.pay.salary === 100, "existing browser ledger");
+    await until(
+      () => page("document.querySelector('#desktop-status').textContent.includes('未連到')"),
+      "lost acknowledgement",
+    );
+    await page("document.querySelector('#desktop-connect').click()");
+    const synced = () => page("document.querySelector('#desktop-status').textContent.includes('已同步')");
+    await until(synced, "retry consumed invite with the new session key");
+    assert.equal(
+      await page(`new Promise((resolve, reject) => {
+      const open = indexedDB.open('payroll-arcade.desktop-keys');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result, request = db.transaction('links').objectStore('links').get('active');
+        request.onsuccess = () => {
+          const key = request.result?.key;
+          db.close();
+          const marker = JSON.parse(localStorage.getItem('payroll-arcade.desktop-link.v1'));
+          resolve(key instanceof CryptoKey && !key.extractable && key.algorithm.name === 'AES-GCM' &&
+            key.usages.includes('encrypt') && !marker.code && marker.id === request.result.id);
+        };
+        request.onerror = () => reject(request.error);
+      };
+    })`),
+      true,
+    );
+    const savedSettings = JSON.parse(
+      fs.readFileSync(path.join(app.getPath("userData"), "desk-pet.json"), "utf8"),
+    );
+    assert.doesNotMatch(JSON.stringify(savedSettings), /"salary"|"key"|"pair"/);
+    console.log("Desktop secure storage:", savedSettings.protectedPair ? "protected on disk" : "session only");
     const readMoney = () =>
       pet("document.querySelector('#amount').textContent+document.querySelector('#tail').textContent");
     const first = await readMoney();
@@ -91,6 +131,9 @@ module.exports = async function smoke({ app, win, bridge, screen, profile, menu,
     );
     assert.equal(await readMoney(), boardMoney);
     await delay(200);
+    assert.equal(await readMoney(), boardMoney);
+    await board.loadURL("http://127.0.0.1:8000/?region=zh-HK&test=reconnect");
+    await until(synced, "reload and reconnect from the stored browser key without a pairing code");
     assert.equal(await readMoney(), boardMoney);
     // Exercise the fallback path with direct fetch deliberately unavailable.
     await page(

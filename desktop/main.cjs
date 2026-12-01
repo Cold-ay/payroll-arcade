@@ -9,12 +9,14 @@ const {
   shell,
   clipboard,
   powerMonitor,
+  safeStorage,
 } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 const os = require("node:os");
+const { pathToFileURL } = require("node:url");
 const { createBridge, website } = require("./bridge.cjs");
-const Payroll = require("../dist/payroll.js");
+const { openPreferences } = require("./preferences.cjs");
 
 const smoke = !app.isPackaged && process.argv.includes("--pet-smoke");
 if (smoke) app.setPath("userData", fs.mkdtempSync(path.join(os.tmpdir(), "arcade-pet-test-")));
@@ -35,7 +37,7 @@ if (!app.requestSingleInstanceLock()) {
 const isMac = process.platform === "darwin",
   sizes = { small: 175, medium: 235, large: 300 };
 let prefs,
-  file,
+  storage,
   win,
   tray,
   bridge,
@@ -46,12 +48,14 @@ let prefs,
   over = false;
 let menu, preferredRegion;
 function profile() {
-  return { region: prefs.pair?.region || preferredRegion, state: prefs.pair?.state || null };
+  return {
+    region: storage.pair?.region || preferredRegion,
+    state: storage.pair?.state || null,
+    needsLink: !storage.pair?.origin,
+  };
 }
 function save(next) {
-  const temp = file + ".tmp";
-  fs.writeFileSync(temp, JSON.stringify(next), { mode: 0o600 });
-  fs.renameSync(temp, file);
+  storage.setLayout(next);
   prefs = next;
 }
 function inside(value, min, max) {
@@ -127,7 +131,7 @@ function endGesture(cancel = false) {
     win.setBounds(fitted, false);
     save({ ...prefs, bounds: fitted });
   } else if (!cancel) {
-    if (previous.part === "badge" && !prefs.pair) void pairInBrowser();
+    if (previous.part === "badge" && !storage.pair?.origin) void pairInBrowser();
     else win.webContents.send("pet-pat");
   }
   lastCursor = null;
@@ -153,7 +157,7 @@ function makeMenu() {
     },
     {
       label: txt("複製配對碼", "複製配對碼", "Copy pairing code"),
-      click: () => clipboard.writeText(bridge.invite()),
+      click: () => clipboard.writeText(bridge.invite(true)),
     },
     { type: "separator" },
     { label: txt("摸摸貓", "摸摸貓咪", "Pet the cat"), click: () => win.webContents.send("pet-pat") },
@@ -193,12 +197,12 @@ function makeMenu() {
         lastCursor = null;
       },
     },
-    ...(prefs.pair
+    ...(storage.pair || storage.hasSavedPair
       ? [
           { type: "separator" },
           {
             label: txt("清除桌寵嘅薪金資料", "清除貓咪的薪資資料", "Clear pay data from this cat"),
-            click: () => bridge.forget(),
+            click: () => void bridge.forget().catch(() => console.error("Unable to clear desktop data")),
           },
         ]
       : []),
@@ -208,31 +212,28 @@ function makeMenu() {
   tray.setContextMenu(menu);
 }
 async function start() {
-  file = path.join(app.getPath("userData"), "desk-pet.json");
-  let previous = {};
-  try {
-    previous = JSON.parse(fs.readFileSync(file, "utf8"));
-  } catch {
-    /* First launch. */
-  }
+  storage = await openPreferences(path.join(app.getPath("userData"), "desk-pet.json"), safeStorage);
+  const previous = storage.layout;
   prefs = {
     ...previous,
-    size: sizes[previous.size] ? previous.size : "medium",
+    size: Object.hasOwn(sizes, previous.size) ? previous.size : "medium",
     passThrough: previous.passThrough === true,
   };
-  if (!prefs.pair?.state || !Payroll.valid(prefs.pair.state)) prefs.pair = null;
   const locale = app.getLocale().toLowerCase();
   preferredRegion = locale.startsWith("zh") ? (locale.includes("tw") ? "zh-TW" : "zh-HK") : "en-US";
   bridge = createBridge(
-    prefs.pair,
-    (pair) => {
-      save({ ...prefs, pair });
+    storage.pair,
+    async (pair) => {
+      const durable = await storage.setPair(pair);
       if (win) win.webContents.send("pet-state", profile());
       if (tray) makeMenu();
+      return durable;
     },
     smoke ? { allowedOrigins: [website, "http://127.0.0.1:8000"] } : undefined,
   );
-  const port = await bridge.listen(prefs.port || 0);
+  const port = await bridge.listen(
+    Number.isInteger(prefs.port) && prefs.port >= 1024 && prefs.port <= 65535 ? prefs.port : 0,
+  );
   save({ ...prefs, port });
   const old = prefs.bounds;
   const bounds = boundsFor(
@@ -267,11 +268,17 @@ async function start() {
   win.setIgnoreMouseEvents(true);
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.webContents.on("will-navigate", (e) => e.preventDefault());
+  win.webContents.on("will-attach-webview", (e) => e.preventDefault());
   win.webContents.session.setPermissionRequestHandler((_wc, _p, reply) => reply(false));
-  ipcMain.handle("pet-initial", (e) => (e.sender === win.webContents ? profile() : null));
+  win.webContents.session.setPermissionCheckHandler(() => false);
+  const petPage = path.join(__dirname, "pet.html");
+  const petUrl = pathToFileURL(petPage).href;
+  const trusted = (e) =>
+    e.sender === win.webContents && e.senderFrame === win.webContents.mainFrame && e.senderFrame.url === petUrl;
+  ipcMain.handle("pet-initial", (e) => (trusted(e) ? profile() : null));
   const handle = (name, fn) =>
     ipcMain.on(name, (e, arg) => {
-      if (e.sender === win.webContents) fn(arg);
+      if (trusted(e)) fn(arg);
     });
   handle("pet-hit", (flag) => {
     over = flag === true;
@@ -294,17 +301,26 @@ async function start() {
   makeMenu();
   if (!isMac) tray.on("click", () => tray.popUpContextMenu());
   win.once("ready-to-show", () => win.showInactive());
-  await win.loadFile(path.join(__dirname, "pet.html"));
+  await win.loadFile(petPage);
   const realign = () => {
     win.setBounds(boundsFor(prefs.size, win.getBounds()), false);
     lastCursor = null;
   };
   screen.on("display-removed", realign);
   screen.on("display-metrics-changed", realign);
-  powerMonitor.on("resume", () => {
+  const onWake = () => {
     lastCursor = null;
-    win.webContents.send("pet-state", profile());
-  });
+    void bridge
+      .restore(async () => {
+        await storage.restore();
+        win.webContents.send("pet-state", profile());
+        makeMenu();
+        return storage.pair;
+      })
+      .catch(() => console.error("Unable to restore the desktop paycheck"));
+  };
+  powerMonitor.on("resume", onWake);
+  powerMonitor.on("unlock-screen", onWake);
   poll = setInterval(updatePointer, 32);
   if (smoke)
     await require("./smoke.cjs")({ app, win, bridge, screen, profile, menu, mouseIgnored: () => ignoring });

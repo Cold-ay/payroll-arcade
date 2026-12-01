@@ -2,6 +2,8 @@
 <html lang="zh-HK">
 <head>
   <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; font-src 'self' data:; connect-src 'self' http://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101112">
   <meta name="description" content="掛住出糧街機，睇住收入逐毫秒累積。有隻打字貓陪工，亦可以試算放假後今個月預計可袋幾多。">
@@ -23,7 +25,7 @@
   <script defer src="rewards.js?v=255b67fbda"></script>
   <script defer src="treats.js?v=c007c2812f"></script>
   <script defer src="collection.js?v=0c96900824"></script>
-  <script defer src="desktop-link.js?v=ae32db3403"></script>
+  <script defer src="desktop-link.js?v=4cb7e156ab"></script>
   <script defer src="app.js?v=934308601a"></script>
 </head>
 <body>
@@ -119,12 +121,12 @@
       <div class="dialog-head"><h2 id="desktop-title">3D 桌寵</h2><button type="button" class="icon-button" data-close aria-label="關閉"><canvas data-pixel="cross" aria-hidden="true"></canvas></button></div>
       <p class="dialog-copy" id="desktop-intro"></p>
       <div class="desktop-builds">
-        <a href="https://github.com/Cold-ay/payroll-arcade/releases/download/desktop-v1.0.0/Payroll-Arcade-Pet-win-x64.zip">Windows · Intel / AMD</a>
-        <a href="https://github.com/Cold-ay/payroll-arcade/releases/download/desktop-v1.0.0/Payroll-Arcade-Pet-mac-arm64.zip">Mac · Apple Silicon</a>
-        <a href="https://github.com/Cold-ay/payroll-arcade/releases/download/desktop-v1.0.0/Payroll-Arcade-Pet-win-arm64.zip">Windows · ARM64</a>
-        <a href="https://github.com/Cold-ay/payroll-arcade/releases/download/desktop-v1.0.0/Payroll-Arcade-Pet-mac-x64.zip">Mac · Intel</a>
+        <a href="https://github.com/Cold-ay/payroll-arcade/releases/latest/download/Payroll-Arcade-Pet-win-x64.zip">Windows · Intel / AMD</a>
+        <a href="https://github.com/Cold-ay/payroll-arcade/releases/latest/download/Payroll-Arcade-Pet-mac-arm64.zip">Mac · Apple Silicon</a>
+        <a href="https://github.com/Cold-ay/payroll-arcade/releases/latest/download/Payroll-Arcade-Pet-win-arm64.zip">Windows · ARM64</a>
+        <a href="https://github.com/Cold-ay/payroll-arcade/releases/latest/download/Payroll-Arcade-Pet-mac-x64.zip">Mac · Intel</a>
       </div>
-      <a class="text-button desktop-download" id="desktop-download" href="https://github.com/Cold-ay/payroll-arcade/releases/tag/desktop-v1.0.0" target="_blank" rel="noopener noreferrer"></a>
+      <a class="text-button desktop-download" id="desktop-download" href="https://github.com/Cold-ay/payroll-arcade/releases/latest" target="_blank" rel="noopener noreferrer"></a>
       <label class="desktop-code-label" for="desktop-code" id="desktop-paste-label"></label>
       <input id="desktop-code" type="password" autocomplete="off" spellcheck="false">
       <div class="pin-options"><button type="button" class="action-primary" id="desktop-connect" hidden></button><button type="button" class="action-secondary" id="desktop-relay" hidden></button></div>

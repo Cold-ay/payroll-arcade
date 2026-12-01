@@ -13,7 +13,7 @@
     "Desktop cat connection",
   );
   const status = document.getElementById("status");
-  if (!parent || !site || (site !== "null" && !/^https?:\/\//.test(site))) {
+  if (!parent || !desktopSites.includes(site)) {
     status.textContent = copy(
       "請由出糧街機開啟呢頁。",
       "請從出糧街機開啟此頁。",
@@ -35,7 +35,7 @@
     try {
       const response = await fetch("/sync", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-Arcade-Origin": event.origin },
         body: JSON.stringify(packet),
       });
       code = response.status;
@@ -44,7 +44,7 @@
     }
     parent.postMessage({ kind: "arcade-pet-result", request, code }, site === "null" ? "*" : site);
     status.textContent =
-      code === 204
+      code === 204 || code === 202
         ? copy(
             "已連接。可以返去做嘢，保留呢個分頁就會同步之後嘅改動。",
             "已連線。保留此分頁即可同步接下來的變更。",

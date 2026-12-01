@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createBridge, website } = require("../desktop/bridge.cjs");
-const { parse, seal } = require("../dist/desktop-link.js");
+const { parse, seal, newSessionKey } = require("../dist/desktop-link.js");
 const Payroll = require("../dist/payroll.js");
 const Roster = require("../dist/roster.js");
 
@@ -15,17 +15,25 @@ async function fixture(t) {
   const port = await bridge.listen();
   t.after(() => bridge.close());
   const endpoint = "http://127.0.0.1:" + port + "/sync";
-  function post(value, origin = website) {
+  const invite = parse(bridge.invite());
+  const link = { ...invite, key: newSessionKey() };
+  function post(value, origin = website, forwarded) {
     return fetch(endpoint, {
       method: "POST",
-      headers: { Origin: origin, "Content-Type": "application/json" },
+      headers: {
+        Origin: origin,
+        "Content-Type": "application/json",
+        ...(forwarded && { "X-Arcade-Origin": forwarded }),
+      },
       body: JSON.stringify(value),
     }).then((r) => r.status);
   }
   return {
     bridge,
     port,
-    link: parse(bridge.invite()),
+    invite,
+    link,
+    enroll: async (region, state) => post(await seal(invite, region, state, link.key)),
     post,
     get data() {
       return latest;
@@ -43,7 +51,7 @@ test("paired browser and offline cat share manual pay, pause, caps and revision 
     pause = { ...Payroll.changeStatus(state, start + 3600000, "paused"), deskRevision: 1 };
   const packet = await seal(f.link, "zh-HK", state);
   assert.ok(!JSON.stringify(packet).includes("salary"));
-  assert.equal(await f.post(packet), 204);
+  assert.equal(await f.enroll("zh-HK", state), 204);
   assert.equal(Payroll.snapshot(f.data.state, start + 2 * 3600000).earned, 320);
   assert.equal(Payroll.snapshot(f.data.state, start + 9 * 3600000).earned, 640);
   const stopped = await seal(f.link, "zh-HK", pause);
@@ -60,7 +68,7 @@ test("regional roster, partial leave and midnight accrue identically after the b
   const plan = Roster.defaults(pay);
   plan.days["2026-11-30"] = { kind: "partial", start: 1260, minutes: 300, percent: 50 };
   const state = Payroll.applyRoster(Payroll.create(start, pay, false), start, plan, true);
-  assert.equal(await f.post(await seal(f.link, "zh-TW", state)), 204);
+  assert.equal(await f.enroll("zh-TW", state), 204);
   const next = +new Date(2026, 11, 1, 1);
   assert.deepEqual(Payroll.snapshot(f.data.state, next), Payroll.snapshot(state, next));
   assert.equal(Payroll.snapshot(f.data.state, next).earned, 180);
@@ -72,14 +80,80 @@ test("refuses unrelated sites, tampered messages, old pairings and unsolicited r
   assert.equal(await f.post(packet, "https://unrelated.example"), 403);
   assert.equal(await f.post({ ...packet, data: packet.data.slice(4) }), 403);
   assert.equal(f.writes, 0);
-  assert.equal(await f.post(packet), 204);
+  assert.equal(await f.enroll("zh-HK", state), 204);
   assert.equal(await f.post(await seal(f.link, "en-US", state)), 409);
   const next = parse(f.bridge.invite());
-  assert.equal(await f.post(await seal(next, "en-US", state)), 204);
+  const nextSession = { ...next, key: newSessionKey() };
+  assert.equal(await f.post(await seal(next, "en-US", state, nextSession.key)), 204);
   assert.equal(await f.post(packet), 403);
-  f.bridge.forget();
+  await f.bridge.forget();
   assert.equal(f.data, null);
-  assert.equal(await f.post(await seal(next, "en-US", state)), 403);
+  assert.equal(await f.post(await seal(nextSession, "en-US", state)), 403);
+});
+test("a one-time invitation becomes a separate origin-bound session even when the enrollment reply is lost", async (t) => {
+  const f = await fixture(t),
+    state = Payroll.create(Date.now()),
+    local = "http://127.0.0.1:" + f.port;
+  assert.equal(f.invite.oneTime, true);
+  const initial = await seal(f.invite, "zh-HK", state, f.link.key);
+  assert.equal(await f.post(initial), 204);
+  assert.equal(await f.post(initial), 403);
+  const tick = await seal(f.link, "zh-HK", { ...state, deskRevision: 1 });
+  assert.equal(await f.post(tick, local, website), 204);
+  assert.equal(await f.post(tick, "https://payroll-arcade-hk.spicy-dog-4235.chatgpt.site"), 403);
+  assert.equal(await f.post(tick, local, "https://example.org"), 403);
+  assert.equal(await f.post(tick, local), 403);
+  assert.equal(await f.post(await seal(f.invite, "zh-HK", state)), 403);
+  assert.equal(f.writes, 2);
+});
+test("standalone file pairing requires an explicit copied invite", async (t) => {
+  const f = await fixture(t),
+    state = Payroll.create(Date.now()),
+    local = "http://127.0.0.1:" + f.port;
+  assert.equal(await f.post(await seal(f.invite, "en-US", state, f.link.key), local, "null"), 403);
+  const copied = parse(f.bridge.invite(true)),
+    session = { ...copied, key: newSessionKey() };
+  assert.equal(await f.post(await seal(copied, "en-US", state, session.key), local, "null"), 204);
+  assert.equal(await f.post(await seal(session, "en-US", state), local, "null"), 204);
+  assert.equal(await f.post(await seal(session, "en-US", state)), 403);
+});
+test("expired invitations are rejected; async commits and clear are ordered", async (t) => {
+  let now = 0;
+  const writes = [];
+  const bridge = createBridge(
+    null,
+    async (value) => {
+      if (value?.state.deskRevision === 1) await new Promise((r) => setTimeout(r, 15));
+      writes.push(value?.state.deskRevision ?? null);
+    },
+    { now: () => now },
+  );
+  const port = await bridge.listen();
+  t.after(() => bridge.close());
+  async function send(packet) {
+    return (
+      await fetch("http://127.0.0.1:" + port + "/sync", {
+        method: "POST",
+        headers: { Origin: website, "Content-Type": "application/json" },
+        body: JSON.stringify(packet),
+      })
+    ).status;
+  }
+  const state = Payroll.create(Date.now()),
+    expired = parse(bridge.invite()),
+    session = newSessionKey();
+  now = 600001;
+  assert.equal(await send(await seal(expired, "zh-HK", state, session)), 403);
+  const invite = parse(bridge.invite()),
+    link = { ...invite, key: session };
+  assert.equal(await send(await seal(invite, "zh-HK", state, session)), 204);
+  const first = await seal(link, "zh-HK", { ...state, deskRevision: 1 }),
+    second = await seal(link, "zh-HK", { ...state, deskRevision: 2 });
+  assert.deepEqual(await Promise.all([send(first), send(second)]), [204, 204]);
+  assert.equal(writes.at(-1), 2);
+  await bridge.forget();
+  assert.equal(writes.at(-1), null);
+  assert.equal(await send(second), 403);
 });
 test("the local relay is top-level only and only accepts the app Host header", async (t) => {
   const f = await fixture(t),

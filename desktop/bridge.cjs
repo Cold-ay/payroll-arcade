@@ -10,31 +10,44 @@ const regions = ["zh-HK", "zh-MO", "zh-TW", "en-US"];
 const maxBody = 2 * 1024 * 1024;
 
 function createBridge(saved, commit, { allowedOrigins = origins, now = Date.now } = {}) {
-  let active = saved || null;
-  let pending;
-  function invite() {
+  let active = saved?.origin && saved?.key ? saved : null;
+  let pending,
+    sessionOnly = false;
+  let changes = Promise.resolve();
+  function ordered(change) {
+    const done = changes.then(change);
+    changes = done.catch(() => {});
+    return done;
+  }
+  function invite(allowFile = false) {
     pending = {
       id: randomBytes(8).toString("hex"),
       key: randomBytes(32).toString("base64url"),
       until: now() + 600000,
+      allowFile,
     };
-    return [server.address().port, pending.id, pending.key].join(".");
+    return ["v2", server.address().port, pending.id, pending.key].join(".");
   }
 
-  function accept(packet) {
+  async function accept(packet, source) {
     if (!packet || typeof packet.iv !== "string" || typeof packet.data !== "string" || packet.iv.length !== 16)
       return 400;
     const newPair = pending && pending.id === packet.id && now() < pending.until;
     const pair = newPair ? pending : active;
-    if (!pair || pair.id !== packet.id) return 403;
+    if (
+      !pair ||
+      pair.id !== packet.id ||
+      (newPair ? source === "null" && !pair.allowFile : source !== pair.origin)
+    )
+      return 403;
     let payload;
     try {
       const encrypted = Buffer.from(packet.data, "base64");
-      const cipher = createDecipheriv(
-        "aes-256-gcm",
-        Buffer.from(pair.key, "base64url"),
-        Buffer.from(packet.iv, "base64"),
-      );
+      const iv = Buffer.from(packet.iv, "base64");
+      if (iv.length !== 12 || encrypted.length <= 16) return 400;
+      const cipher = createDecipheriv("aes-256-gcm", Buffer.from(pair.key, "base64url"), iv, {
+        authTagLength: 16,
+      });
       cipher.setAuthTag(encrypted.subarray(-16));
       payload = JSON.parse(Buffer.concat([cipher.update(encrypted.subarray(0, -16)), cipher.final()]));
     } catch {
@@ -44,15 +57,33 @@ function createBridge(saved, commit, { allowedOrigins = origins, now = Date.now 
       return 400;
     const rev = payload.state.deskRevision ?? 0;
     if (!Number.isSafeInteger(rev) || rev < 0) return 400;
-    if (!newPair) {
+    if (newPair) {
+      if (
+        typeof payload.sessionKey !== "string" ||
+        !/^[A-Za-z0-9_-]{43}$/.test(payload.sessionKey) ||
+        Buffer.from(payload.sessionKey, "base64url").toString("base64url") !== payload.sessionKey ||
+        payload.sessionKey === pair.key
+      )
+        return 400;
+    } else {
+      if (payload.sessionKey !== undefined) return 403;
       if (active.region !== payload.region) return 409;
-      if (rev <= (active.state.deskRevision ?? 0)) return 204;
+      if (rev <= (active.state.deskRevision ?? 0)) {
+        if (sessionOnly) sessionOnly = (await commit(active)) === false;
+        return sessionOnly ? 202 : 204;
+      }
     }
-    const next = { id: pair.id, key: pair.key, region: payload.region, state: payload.state };
-    commit(next);
+    const next = {
+      id: pair.id,
+      key: newPair ? payload.sessionKey : pair.key,
+      origin: source,
+      region: payload.region,
+      state: payload.state,
+    };
+    sessionOnly = (await commit(next)) === false;
     active = next;
-    if (newPair) pending = null;
-    return 204;
+    if (pending === pair) pending = null;
+    return sessionOnly ? 202 : 204;
   }
 
   const server = http.createServer(async (req, res) => {
@@ -72,11 +103,17 @@ function createBridge(saved, commit, { allowedOrigins = origins, now = Date.now 
         "Content-Security-Policy",
         "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
       );
-      return finish(200, readFileSync(path.join(__dirname, script ? "relay.js" : "relay.html")));
+      const file = readFileSync(path.join(__dirname, script ? "relay.js" : "relay.html"), "utf8");
+      return finish(
+        200,
+        script ? "const desktopSites = " + JSON.stringify([...allowedOrigins, "null"]) + ";\n" + file : file,
+      );
     }
     if (req.url !== "/sync") return finish(404);
     const origin = req.headers.origin;
-    if (origin !== "http://" + host && !allowedOrigins.includes(origin)) return finish(403);
+    const relayed = origin === "http://" + host;
+    const source = relayed ? req.headers["x-arcade-origin"] : origin;
+    if (!allowedOrigins.includes(source) && !(relayed && source === "null")) return finish(403);
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
     if (req.method === "OPTIONS") {
@@ -87,6 +124,7 @@ function createBridge(saved, commit, { allowedOrigins = origins, now = Date.now 
     }
     if (req.method !== "POST") return finish(405);
     if (req.headers["content-type"] !== "application/json") return finish(415);
+    if (Number(req.headers["content-length"]) > maxBody) return finish(413);
     try {
       const chunks = [];
       let size = 0;
@@ -101,9 +139,9 @@ function createBridge(saved, commit, { allowedOrigins = origins, now = Date.now 
       } catch {
         return finish(400);
       }
-      finish(accept(packet));
-    } catch {
-      if (!res.headersSent && !res.destroyed) finish(500);
+      finish(await ordered(() => accept(packet, source)));
+    } catch (error) {
+      if (!res.headersSent && !res.destroyed) finish(error.code === "VAULT_LOCKED" ? 423 : 500);
     }
   });
   server.requestTimeout = 10000;
@@ -131,10 +169,17 @@ function createBridge(saved, commit, { allowedOrigins = origins, now = Date.now 
     listen,
     invite,
     close: () => server.close(),
-    forget() {
-      commit(null);
-      active = pending = null;
-    },
+    forget: () =>
+      ordered(async () => {
+        await commit(null);
+        active = pending = null;
+        sessionOnly = false;
+      }),
+    restore: (read) =>
+      ordered(async () => {
+        const previous = await read();
+        active = previous?.origin && previous?.key ? previous : null;
+      }),
   };
 }
 

@@ -2,9 +2,9 @@ const DesktopPetLink = (() => {
   "use strict";
   const storageKey = "payroll-arcade.desktop-link.v1";
   function parse(value) {
-    const match = /^(\d{1,5})\.([a-f0-9]{16})\.([A-Za-z0-9_-]{43})$/.exec(value || "");
-    return match && +match[1] >= 1024 && +match[1] <= 65535
-      ? { port: +match[1], id: match[2], key: match[3] }
+    const match = /^(v2\.)?(\d{1,5})\.([a-f0-9]{16})\.([A-Za-z0-9_-]{43})$/.exec(value || "");
+    return match && +match[2] >= 1024 && +match[2] <= 65535
+      ? { oneTime: Boolean(match[1]), port: +match[2], id: match[3], key: match[4] }
       : null;
   }
   function base64(bytes) {
@@ -12,13 +12,50 @@ const DesktopPetLink = (() => {
     for (let i = 0; i < bytes.length; i += 8192) str += String.fromCharCode(...bytes.subarray(i, i + 8192));
     return btoa(str);
   }
-  async function seal(link, region, state) {
-    const raw = Uint8Array.from(atob(link.key.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
-    const key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt"]);
+  function newSessionKey() {
+    return base64(crypto.getRandomValues(new Uint8Array(32)))
+      .replace(/\+/g, "-")
+      .replace(/\//g, "_")
+      .replace(/=+$/, "");
+  }
+  async function importKey(value) {
+    if (typeof value !== "string") return value;
+    const raw = Uint8Array.from(atob(value.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+    return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt"]);
+  }
+  async function seal(link, region, state, sessionKey) {
+    const key = await importKey(link.key);
     const iv = crypto.getRandomValues(new Uint8Array(12));
-    const bytes = new TextEncoder().encode(JSON.stringify({ version: 1, region, state }));
+    const bytes = new TextEncoder().encode(JSON.stringify({ version: 1, region, state, sessionKey }));
     const cipher = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, bytes);
     return { id: link.id, iv: base64(iv), data: base64(new Uint8Array(cipher)) };
+  }
+  // Structured cloning keeps the WebCrypto key non-exportable, including after a browser restart.
+  function browserSubscription(mode, operation) {
+    return new Promise((resolve, reject) => {
+      const open = indexedDB.open("payroll-arcade.desktop-keys", 1);
+      open.onupgradeneeded = () => open.result.createObjectStore("links");
+      open.onerror = () => reject(open.error);
+      open.onblocked = () => reject(Error("Desktop key storage is busy"));
+      open.onsuccess = () => {
+        const db = open.result;
+        try {
+          const tx = db.transaction("links", mode);
+          const request = operation(tx.objectStore("links"));
+          tx.oncomplete = () => {
+            db.close();
+            resolve(request.result);
+          };
+          tx.onabort = () => {
+            db.close();
+            reject(tx.error);
+          };
+        } catch (error) {
+          db.close();
+          reject(error);
+        }
+      };
+    });
   }
   function mount(region, ledger) {
     const $ = (id) => document.getElementById(id);
@@ -41,6 +78,16 @@ const DesktopPetLink = (() => {
         "已同步。可以切去其他 app 繼續做嘢。",
         "已同步。可以切換到其他應用程式繼續工作。",
         "Synced. Your cat can keep working while you switch apps.",
+      ),
+      temporary: choose(
+        "已同步。安全儲存暫時未能使用；重新開啟時可能要再配對。",
+        "已同步。安全儲存暫時無法使用，重新開啟時可能需要再次配對。",
+        "Synced for this session. You may need to pair again after restarting.",
+      ),
+      locked: choose(
+        "系統安全儲存已鎖定。解鎖後再試。",
+        "系統安全儲存已鎖定。解鎖後請重試。",
+        "Your system’s secure storage is locked. Unlock it and retry.",
       ),
       retry: choose("再試直連", "重試直接連線", "Retry direct connection"),
       relay: choose("開本機連線分頁", "開啟本機連線分頁", "Open local connection tab"),
@@ -78,25 +125,72 @@ const DesktopPetLink = (() => {
     $("desktop-paste-label").textContent = ui.paste;
     $("desktop-forget").textContent = ui.stop;
     relayButton.textContent = ui.relay;
-    function read() {
-      try {
-        const saved = JSON.parse(localStorage.getItem(storageKey));
-        return saved?.region === region.code ? parse(saved.code) : null;
-      } catch {
-        return null;
-      }
-    }
-    let link = read(),
+    let link = null,
       invite = null,
+      enrollment = null,
       consent = false,
       relay = null,
       inflight,
       ticket = 0;
-    let sent = "",
+    let readVersion = 0,
+      browserTemporary = false,
+      sent = "",
       lastStatus = "",
       busy = false,
       queued = false;
     const origin = () => "http://127.0.0.1:" + link.port;
+    function marker() {
+      try {
+        return localStorage.getItem(storageKey);
+      } catch {
+        return null;
+      }
+    }
+    function signal(value) {
+      try {
+        localStorage.setItem(
+          storageKey,
+          JSON.stringify({ id: value?.id || null, changed: crypto.randomUUID() }),
+        );
+      } catch {
+        /* IndexedDB is authoritative. */
+      }
+    }
+    async function restoreLink() {
+      const version = ++readVersion,
+        original = marker();
+      let saved;
+      try {
+        saved = await browserSubscription("readonly", (store) => store.get("active"));
+      } catch {
+        /* Storage may be disabled. */
+      }
+      let legacy;
+      try {
+        legacy = JSON.parse(original);
+      } catch {
+        /* Invalid legacy record. */
+      }
+      if (legacy && Object.hasOwn(legacy, "id") && (!legacy.id || legacy.id !== saved?.id)) saved = null;
+      if (version !== readVersion || consent) return;
+      if (legacy?.code && marker() === original) {
+        const old = parse(legacy.code);
+        if (!saved && old) {
+          saved = { port: old.port, id: old.id, key: await importKey(old.key), region: legacy.region };
+          if (version !== readVersion || marker() !== original) return;
+          try {
+            await browserSubscription("readwrite", (store) => store.put(saved, "active"));
+          } catch {
+            browserTemporary = true;
+          }
+        }
+        if (marker() === original) signal(saved);
+      }
+      if (version !== readVersion || consent) return;
+      link = saved?.region === region.code ? saved : null;
+      refresh();
+      void flush();
+    }
     function refresh() {
       $("desktop-intro").textContent =
         invite || link ? region.label + " · " + region.currency + " — " + ui.explain : ui.about;
@@ -143,6 +237,19 @@ const DesktopPetLink = (() => {
         relay.postMessage({ kind: "arcade-pet-sync", packet, request }, origin());
       });
     }
+    async function send(packet) {
+      if (relay && !relay.closed) return sendViaRelay(packet);
+      const response = await fetch(origin() + "/sync", {
+        method: "POST",
+        mode: "cors",
+        credentials: "omit",
+        redirect: "error",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(packet),
+        signal: AbortSignal.timeout(4500),
+      });
+      return response.status;
+    }
     async function flush(force = false) {
       if (!link) return;
       if (busy) {
@@ -155,37 +262,39 @@ const DesktopPetLink = (() => {
       if (!force && signature === sent) return;
       busy = true;
       try {
-        const packet = await seal(current, region.code, state);
+        const packet = enrollment
+          ? await seal(enrollment, region.code, state, current.key)
+          : await seal(current, region.code, state);
         if (link !== current) return;
-        let code;
-        if (relay && !relay.closed) code = await sendViaRelay(packet);
-        else {
-          const response = await fetch(origin() + "/sync", {
-            method: "POST",
-            mode: "cors",
-            credentials: "omit",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(packet),
-            signal: AbortSignal.timeout(4500),
-          });
-          code = response.status;
-        }
+        let code = await send(packet);
+        // A successful enrollment can lose its response. Prove the new session key on retry.
+        if (code === 403 && enrollment && link === current)
+          code = await send(await seal(current, region.code, state));
         if (link !== current) return;
-        if (code === 204) {
+        if (code === 204 || code === 202) {
           sent = signature;
           if (consent) {
+            const saved = {
+              id: current.id,
+              port: current.port,
+              region: region.code,
+              key: await importKey(current.key),
+            };
+            if (link !== current) return;
             try {
-              localStorage.setItem(
-                storageKey,
-                JSON.stringify({ code: [link.port, link.id, link.key].join("."), region: region.code }),
-              );
+              await browserSubscription("readwrite", (store) => store.put(saved, "active"));
+              browserTemporary = false;
             } catch {
-              /* Session-only sync. */
+              browserTemporary = true;
             }
+            if (link !== current) return;
+            signal(saved);
+            link = saved;
+            enrollment = null;
             consent = false;
           }
-          message(ui.saved);
-        } else message(code === 403 || code === 409 ? ui.expired : ui.offline);
+          message(code === 202 || browserTemporary ? ui.temporary : ui.saved);
+        } else message(code === 423 ? ui.locked : code === 403 || code === 409 ? ui.expired : ui.offline);
       } catch {
         if (link === current) message(ui.offline);
       } finally {
@@ -206,7 +315,9 @@ const DesktopPetLink = (() => {
         codeField.value = "";
       }
       if (invite) {
-        link = invite;
+        ++readVersion;
+        enrollment = invite.oneTime ? invite : null;
+        link = enrollment ? { port: invite.port, id: invite.id, key: newSessionKey() } : invite;
         invite = null;
         consent = true;
         relay = null;
@@ -233,45 +344,50 @@ const DesktopPetLink = (() => {
       )
         return;
       if (event.data?.kind === "arcade-pet-ready") {
-        const first = relay !== event.source || !sent || lastStatus !== ui.saved;
+        const first =
+          relay !== event.source || !sent || (lastStatus !== ui.saved && lastStatus !== ui.temporary);
         relay = event.source;
         if (first) void flush(true);
       } else if (
         event.source === relay &&
         event.data?.kind === "arcade-pet-result" &&
-        event.data.request === inflight?.request
+        inflight &&
+        event.data.request === inflight.request
       ) {
         inflight.finish(event.data.code);
       }
     });
-    $("desktop-forget").addEventListener("click", () => {
-      try {
-        localStorage.removeItem(storageKey);
-      } catch {
-        /* Session-only. */
-      }
+    $("desktop-forget").addEventListener("click", async () => {
+      ++readVersion;
       if (relay && !relay.closed) relay.close();
-      link = invite = relay = null;
+      link = invite = enrollment = relay = null;
       sent = "";
       consent = false;
+      try {
+        await browserSubscription("readwrite", (store) => store.delete("active"));
+      } catch {
+        /* No durable subscription in a storage-disabled browser. */
+      }
+      signal(null);
       message("");
     });
     // A new pairing in another tab replaces the previous browser subscription.
     window.addEventListener("storage", (event) => {
-      if (event.key !== storageKey) return;
-      link = read();
+      if (event.key !== storageKey && event.key !== null) return;
+      link = enrollment = null;
       relay = null;
       sent = "";
       consent = false;
       lastStatus = "";
       refresh();
-      void flush();
+      void restoreLink();
     });
     window.addEventListener("hashchange", fromHash);
     codeField.addEventListener("input", refresh);
     $("desktop-pet").addEventListener("click", open);
     fromHash();
     refresh();
+    void restoreLink();
     // On wake or reopening the app, an unsent edit is retried without ticking across the network.
     setInterval(() => {
       if (!sent || (link && sent !== link.id + "/" + (ledger().deskRevision ?? 0))) void flush();
@@ -282,6 +398,6 @@ const DesktopPetLink = (() => {
       },
     };
   }
-  return { mount, parse, seal };
+  return { mount, parse, seal, newSessionKey };
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = DesktopPetLink;

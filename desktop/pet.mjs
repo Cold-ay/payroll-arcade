@@ -31,7 +31,8 @@ function draw(time) {
   const status = view?.due ? "finished" : (view?.status ?? state?.status ?? "unpaired");
   let name = "";
   if (state) {
-    if (state.demo) name = txt("試玩", "試玩", "Demo");
+    if (profile.needsLink) name = txt("重新連接", "重新連線", "Reconnect");
+    else if (state.demo) name = txt("試玩", "試玩", "Demo");
     else if (view.payStatus === "paid" || view.payStatus === "partial")
       name = txt("有薪假", "有薪假", "Paid leave");
     else if (status === "running") name = txt("今更", "本班", "Shift");
