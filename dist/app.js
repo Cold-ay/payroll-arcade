@@ -3,6 +3,7 @@
   const $ = id => document.getElementById(id);
   const region = activeRegion;
   const destination = activeDestination;
+  const rosterCopy = ArcadeRosterCopy.get(region.code);
   const t = source => region.t(source);
   const regional = (cantonese, taiwan, english) =>
     region.code === "en-US" ? english : region.code === "zh-TW" ? taiwan : cantonese;
@@ -66,11 +67,17 @@
   let sound = readKey(SOUND) === "on";
   let motionPreference = readKey(MOTION);
   if (!usableStorage) $("privacy").lastElementChild.textContent = t("資料暫存喺呢個分頁");
-  const refreshLeave = mountLeavePlanner(() => state.pay, readKey, writeKey, cash, region, ledgerKey("payroll-arcade.leave.v1"));
+  function leavePay() {
+    if (!state.rosterClock) return state.pay;
+    const hours = state.roster.minutes / 60, days = Roster.monthBase(state.roster, Roster.key(new Date())) / state.roster.minutes;
+    return { ...state.pay, rosterHours: hours, rosterDays: days };
+  }
+  const refreshRoster = mountRoster(() => state, transact, region, cash);
+  const refreshLeave = mountLeavePlanner(leavePay, readKey, writeKey, cash, region, ledgerKey("payroll-arcade.leave.v1"));
 
   function readAccount() {
-    const { total, earned } = Payroll.snapshot(state, Date.now());
-    return { total, earned, demo: state.demo, hourly: Payroll.perHour(state.pay) };
+    const { total, earned, hourly } = Payroll.snapshot(state, Date.now());
+    return { total, earned, demo: state.demo, hourly: hourly ?? Payroll.perHour(state.pay) };
   }
   function readTotal(demo) {
     // Re-read inside the bag transaction: another tab may have begun a personal shift.
@@ -110,9 +117,9 @@
   }
   function adopt(updated) {
     const switchedProfile = state.demo !== updated.demo;
-    const oldPay = state.pay;
+    const oldPay = state.pay, oldPlan = state.roster, wasAuto = Boolean(state.rosterClock);
     state = updated;
-    if (oldPay.salary !== state.pay.salary || oldPay.days !== state.pay.days || oldPay.hours !== state.pay.hours) refreshLeave();
+    if (oldPlan !== state.roster || wasAuto !== Boolean(state.rosterClock) || oldPay.salary !== state.pay.salary || oldPay.days !== state.pay.days || oldPay.hours !== state.pay.hours) refreshLeave();
     if (switchedProfile) previousGoal = goalCount(Payroll.snapshot(state, Date.now()).total);
     refreshControls();
     paint(Date.now(), true);
@@ -121,7 +128,15 @@
   function schedule() {
     cancelAnimationFrame(frameId);
     clearInterval(backgroundTick);
-    if (state.status !== "running") return;
+    const status = Payroll.snapshot(state, Date.now()).status || state.status;
+    if (!document.hidden && status !== "running") {
+      backgroundTick = setInterval(() => {
+        const now = Date.now();
+        paint(now, false);
+        if (state.rosterClock && Payroll.snapshot(state, now).status === "running") schedule();
+      }, state.rosterClock ? 1000 : 30000);
+      return;
+    }
     if (document.hidden) backgroundTick = setInterval(() => {
       const now = Date.now(), view = Payroll.snapshot(state, now);
       updateTitle(view, now, true);
@@ -134,7 +149,10 @@
       previousFrame = timestamp;
       paint(Date.now(), false);
     }
-    if (!document.hidden && state.status === "running") frameId = requestAnimationFrame(loop);
+    if (!document.hidden) {
+      if (state.rosterClock && Payroll.snapshot(state, Date.now()).status !== "running") schedule();
+      else frameId = requestAnimationFrame(loop);
+    }
   }
   function setStat(id, value) {
     const el = nodes[id];
@@ -145,6 +163,7 @@
     if (value >= 1e6) el.title = cents.format(value);
     else el.removeAttribute("title");
   }
+  let lastRosterStatus = "";
   function paint(now, force) {
     const view = Payroll.snapshot(state, now);
     const [integer, decimals] = view.earned.toFixed(6).split(".");
@@ -163,12 +182,19 @@
     if (force || Math.abs(now - lastAux) >= 200) {
       lastAux = now;
       const remaining = Payroll.shiftOutlook(state, view);
-      const atTarget = view.elapsed >= state.pay.hours * Payroll.HOUR;
-      const finished = state.status === "finished" || view.due;
+      const atTarget = !state.rosterClock && view.elapsed >= state.pay.hours * Payroll.HOUR;
+      const finished = (view.status || state.status) === "finished" || view.due;
       text("outlook-label", t(finished ? "今更袋穩" : atTarget ? "已達工時目標" : "今更仲可以賺"));
       text("shift-outlook", cash(finished || atTarget ? view.earned : remaining));
       text("outlook-hours", finished ? t("收工，好好抖吓") : atTarget ? t("繼續累積中") :
         regional(`按 ${state.pay.hours} 小時一更`, `每班 ${state.pay.hours} 小時`, `${state.pay.hours}-hour shift`));
+      if (state.rosterClock) {
+        text("outlook-label", finished ? rosterCopy.dayTotal : rosterCopy.outlook);
+        text("outlook-hours", rosterCopy.statuses[view.payStatus]);
+        const signature = view.key + view.payStatus + view.rate;
+        if (signature !== lastRosterStatus) { lastRosterStatus = signature; refreshControls(view); refreshLeave(); }
+      }
+      refreshRoster();
       updateTitle(view, now, force);
       setStat("all-time", view.total);
       setStat("tea-count", view.earned / region.teaPrice);
@@ -189,7 +215,7 @@
   function updateTitle(view, now, force) {
     if (!force && Math.abs(now - titleUpdatedAt) < 1000) return;
     titleUpdatedAt = now;
-    const label = t(state.status === "finished" || view.due ? "已收工" : state.status === "paused" ? "休息中" : "今更已賺");
+    const label = state.rosterClock ? rosterCopy.statuses[view.payStatus] : t(state.status === "finished" || view.due ? "已收工" : state.status === "paused" ? "休息中" : "今更已賺");
     const title = $("boss-sheet").open ? t("部門營運摘要") : cash(view.earned) + " · " + (state.demo ? t("試玩") : "") + label + " | " + t("出糧街機");
     if (document.title !== title) document.title = title;
   }
@@ -201,27 +227,29 @@
     $("today").dateTime = dateString.replaceAll(".", "-");
     $("today").lastElementChild.textContent = dateLabel.format(date);
   }
-  function refreshControls() {
-    const run = state.status === "running";
-    const finished = state.status === "finished";
+  function refreshControls(view = Payroll.snapshot(state, Date.now())) {
+    const auto = Boolean(state.rosterClock);
+    const run = (view.status || state.status) === "running";
+    const finished = (view.status || state.status) === "finished";
     const chip = $("run-state");
     chip.classList.toggle("idle", !run);
-    chip.lastElementChild.textContent = (state.demo ? t("試玩") : "") + t(run ? "計薪中" : finished ? "已收工" : "已暫停");
-    text("clock-label", t(run ? "暫停計薪" : finished ? "開新一更" : "繼續計薪"));
-    Pixels.draw($("clock-button").querySelector("canvas"), run ? "pause" : "play");
+    chip.lastElementChild.textContent = (state.demo ? t("試玩") : "") + (auto ? rosterCopy.statuses[view.payStatus] : t(run ? "計薪中" : finished ? "已收工" : "已暫停"));
+    text("clock-label", auto ? rosterCopy.open : t(run ? "暫停計薪" : finished ? "開新一更" : "繼續計薪"));
+    Pixels.draw($("clock-button").querySelector("canvas"), auto ? "calendar" : run ? "pause" : "play");
+    $("finish-button").hidden = auto;
     $("finish-button").disabled = finished;
-    const rate = Payroll.perHour(state.pay);
-    const msRate = rate / Payroll.HOUR;
-    const precision = Math.min(15, Math.max(6, 1 - Math.floor(Math.log10(msRate))));
+    const rate = view.hourly ?? Payroll.perHour(state.pay);
+    const msRate = (view.rate ?? rate) / Payroll.HOUR;
+    const precision = Math.min(15, Math.max(6, 1 - Math.floor(Math.log10(msRate || 1))));
     text("ms-rate", "+" + region.symbol + (run ? msRate : 0).toFixed(precision));
     setStat("hourly", rate);
     const monthly = region.symbol + grouped.format(state.pay.salary);
     const { days, hours } = state.pay;
-    text("profile-note", (state.demo ? t("試玩") : "") + regional(
+    text("profile-note", (state.demo ? t("試玩") : "") + (auto ? monthly + " · " + rosterCopy.autoActive : regional(
       `月薪 ${monthly} · 每月 ${days} 日 · 每日 ${hours} 小時`,
       `月薪 ${monthly} · 每月 ${days} 天 · 每天 ${hours} 小時`,
       `${monthly}/month · ${days} days/month · ${hours} h/day`
-    ));
+    )));
   }
   function updateGoals(total) {
     const count = goalCount(total);
@@ -252,6 +280,7 @@
     $("salary").value = salary; $("days").value = days; $("hours").value = hours; $("auto-stop").checked = autoStop;
     text("settings-copy", t(state.demo ? "而家係試玩模式。填入自己嘅人工，今更收入就會由零開始計。" : "新時薪由儲存嗰刻開始計，之前賺落嘅收入會保留。"));
     text("save-pay", t(state.demo ? "儲存並開工" : "儲存設定"));
+    $("manual-pay-fields").hidden = $("manual-stop-field").hidden = Boolean(state.rosterClock);
     refreshPreview();
     $("settings").showModal();
   }
@@ -260,7 +289,7 @@
   }
   function refreshPreview() {
     const pay = readForm();
-    text("rate-preview", Payroll.validPay(pay) ? cash(Payroll.perHour(pay)) : "—");
+    text("rate-preview", Payroll.validPay(pay) ? cash(state.rosterClock ? pay.salary * 60 / Roster.monthBase(state.roster, Roster.key(new Date())) : Payroll.perHour(pay)) : "—");
   }
   $("settings-button").addEventListener("click", openSettings);
   $("profile-note").addEventListener("click", openSettings);
@@ -276,6 +305,9 @@
     chime("unlock");
   });
   $("clock-button").addEventListener("click", async () => {
+    if (state.rosterClock) {
+      location.hash = "calendar"; applyCompanion(); $("calendar").scrollIntoView(); $("cal-toggle").focus({ preventScroll: true }); return;
+    }
     const intent = { running: "paused", paused: "running", finished: "new" }[state.status];
     await transact((latest, now) => Payroll.changeStatus(latest, now, intent));
     chime("click");
@@ -343,7 +375,7 @@
 
   const pin = mountPinnedCompanion(now => {
     const view = Payroll.snapshot(state, now);
-    return { earned: view.earned, elapsed: view.elapsed, status: view.due ? "finished" : state.status, demo: state.demo };
+    return { earned: view.earned, elapsed: view.elapsed, status: view.due ? "finished" : view.status || state.status, payLabel: view.payStatus && rosterCopy.statuses[view.payStatus], demo: state.demo };
   }, motionEnabled, region, destination);
 
   function applyCompanion() {
@@ -353,6 +385,7 @@
     $("companion-button").setAttribute("aria-pressed", String(companion));
     $("popout-button").hidden = !companion;
     if (companion) pin.prime();
+    if (location.hash === "#companion-window" && !$("pin-help").open) pin.inline();
     showCat();
   }
   $("companion-button").addEventListener("click", () => {
@@ -435,7 +468,7 @@
     }
   }
   $("rain-button").addEventListener("click", () => { burst("cash", 28); chime("rain"); notify(t("天文台發出鈔票雨警告，請打開銀包。")); });
-  $("fish-button").addEventListener("click", () => { burst("fish", 12); chime("fish"); notify(t(state.status === "running" ? "成功摸到魚！人工繼續游入嚟。" : "成功摸到魚！條魚陪你唞吓。")); });
+  $("fish-button").addEventListener("click", () => { burst("fish", 12); chime("fish"); notify(t((Payroll.snapshot(state, Date.now()).status || state.status) === "running" ? "成功摸到魚！人工繼續游入嚟。" : "成功摸到魚！條魚陪你唞吓。")); });
 
   function openOffice() {
     void pin.close();

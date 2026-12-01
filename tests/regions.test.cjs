@@ -45,12 +45,13 @@ function visit(url, storage) {
     querySelectorAll: selector => selector === "[id]" ? Object.values(nodes) : [],
   });
   const context = {
-    location, URL, document, window: new EventTarget(), Payroll, ArcadeRewards,
+    location, URL, document, window: new EventTarget(), Payroll, ArcadeRewards, Roster: require("../dist/roster.js"),
+    ArcadeRosterCopy: require("../dist/roster-copy.js"), mountRoster: () => () => {}, setInterval() {},
     ArcadeLocale: { get: locales.get, apply() {} },
     localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
     matchMedia: () => new EventTarget(), Pixels: { draw() {} },
     requestAnimationFrame() {}, cancelAnimationFrame() {}, clearInterval() {},
-    mountPinnedCompanion: () => ({ prime() {} }), mountLeavePlanner: () => () => {},
+    mountPinnedCompanion: () => ({ prime() {}, inline() {} }), mountLeavePlanner: () => () => {},
     mountCollection: () => ({ update() {}, open() {} }),
     mountTreats: () => ({ update() {}, open() {} }),
   };

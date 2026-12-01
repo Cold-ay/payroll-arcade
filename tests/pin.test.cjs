@@ -16,9 +16,12 @@ class UIElement extends EventTarget {
   }
   setAttribute(key, value) { this.attributes[key] = value; }
   removeAttribute(key) { delete this.attributes[key]; }
+  children = [];
+  get lastChild() { return this.children.at(-1) || this; }
+  append(...children) { this.children.push(...children); }
   load() {}
-  play() { return Promise.resolve(); }
-  pause() {}
+  play() { this.paused = false; return Promise.resolve(); }
+  pause() { this.paused = true; }
   focus() {}
   show() { this.open = true; }
   close() { this.open = false; this.dispatchEvent(new Event("close")); }
@@ -29,6 +32,7 @@ function setup(supportsDocumentPiP, region = { code: "zh-HK", symbol: "HK$", t: 
   destination = { code: "zh-HK", poster: "keyboard.jpg", atlas: "typing.jpg", city: "香港", video: "companion-hk.mp4" }, safari = {}) {
   const elements = new Map();
   const document = {
+    baseURI: "https://example.test/",
     createElement: () => new UIElement(),
     getElementById(id) {
       if (!elements.has(id)) elements.set(id, new UIElement());
@@ -64,7 +68,7 @@ function setup(supportsDocumentPiP, region = { code: "zh-HK", symbol: "HK$", t: 
   }
   if (safari.captions) video.addTextTrack = () => (video.track = { addCue(cue) { this.cue = cue; } });
   child.document = {
-    documentElement: {}, head: { append() {} }, body: { replaceChildren() {} },
+    documentElement: {}, head: { append() {} }, body: { replaceChildren(...children) { this.children = children; } },
     createElement: type => type === "canvas" ? canvas : new UIElement(),
   };
   let repaint = null;
@@ -75,9 +79,9 @@ function setup(supportsDocumentPiP, region = { code: "zh-HK", symbol: "HK$", t: 
   class Art { complete = true; naturalWidth = 1728; naturalHeight = 576; }
   let now = 100000;
   const state = Payroll.create(now, { salary: 16000, days: 20, hours: 8, autoStop: true }, false);
-  const mount = vm.runInNewContext(source + "\nmountPinnedCompanion", {
-    window, document, Date: { now: () => now }, performance: { now: () => now }, Image: Art, HTMLCanvasElement: Canvas,
-    ArcadeLife: require("../dist/life-copy.js"), setTimeout, clearTimeout, setInterval, clearInterval,
+  const mount = vm.runInNewContext(readFileSync(join(__dirname, "../dist/pet.js"), "utf8") + "\n" + source + "\nmountPinnedCompanion", {
+    window, document, URL, AbortController, Date: { now: () => now }, performance: { now: () => now }, Image: Art, HTMLCanvasElement: Canvas,
+    ArcadeLife: require("../dist/life-copy.js"), ArcadeRosterCopy: require("../dist/roster-copy.js"), setTimeout, clearTimeout, setInterval, clearInterval,
     VTTCue: class { constructor(start, end, text) { this.text = text; } },
   });
   const pin = mount(at => ({ ...Payroll.snapshot(state, at), status: state.status, demo: false }), () => true, region, destination);
@@ -204,4 +208,38 @@ test("a US paycheck can accompany the cat in Taipei without changing its currenc
   assert.ok(ui.painted.includes("台北"));
   assert.equal(ui.canvas.attributes["aria-label"], "Clocked in · Earned this shift $0.00");
   await ui.pin.close();
+});
+
+const petScene = {code: "zh-MO", city: "澳門", petVideo: "assets/pet-mo.mp4", video: "assets/companion-mo.mp4"};
+test("Safari pet seeks switch the visible action in-place without disturbing the native window or pay", async () => {
+  const ui = setup(true, undefined, petScene, {native:true, captions:true});
+  ui.click();
+  ui.video.readyState = 2; ui.video.videoWidth = 576; ui.video.dispatchEvent(new Event("loadedmetadata"));
+  ui.elements.get("retry-pin-video").dispatchEvent(new Event("click"));
+  const pad = ui.elements.get("pet-pad");
+  pad.children[1].dispatchEvent(new Event("click"));
+  assert.equal(ui.video.currentTime, 10.05);
+  assert.match(ui.video.track.cue.text, /掘緊礦/);
+  ui.advance(1800000);
+  ui.video.currentTime += 10; ui.video.dispatchEvent(new Event("seeked"));
+  assert.match(ui.video.track.cue.text, /玩緊波.*HK\$50\.000000/);
+  ui.pause(); ui.video.dispatchEvent(new Event("timeupdate"));
+  pad.children[3].dispatchEvent(new Event("click"));
+  assert.equal(ui.video.src, petScene.petVideo); assert.equal(ui.video.paused, false);
+  assert.match(ui.video.track.cue.text, /享受摸頭.*已暫停.*50\.000000/);
+  assert.equal(ui.video.webkitPresentationMode,"picture-in-picture");
+  await ui.pin.close();
+});
+test("document PiP provides direct petting and action buttons alongside the independently updating wage", async () => {
+  const ui = setup(true, undefined, petScene); ui.click(); await new Promise(setImmediate);
+  const [scene, info] = ui.child.document.body.children, movie = scene.children[0];
+  movie.readyState = 2; movie.dispatchEvent(new Event("loadedmetadata"));
+  scene.dispatchEvent(new Event("click")); assert.equal(movie.currentTime,30.05);
+  const [meta, amount, name, pad, reply] = info.children;
+  assert.match(name.textContent,/摸頭/); assert.match(reply.textContent,/呼嚕/);
+  pad.children[1].dispatchEvent(new Event("click")); assert.equal(movie.currentTime,10.05);
+  assert.match(name.textContent,/礦/); assert.equal(movie.src,"https://example.test/assets/pet-mo.mp4");
+  ui.advance(3600000); assert.match(amount.textContent,/HK\$100\.000000/);
+  ui.pause(); ui.advance(5000); assert.match(meta.textContent,/已暫停/); assert.equal(movie.paused,false);
+  await ui.pin.close(); assert.equal(movie.paused,true);
 });

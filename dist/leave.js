@@ -26,7 +26,8 @@ function mountLeavePlanner(getPay, readKey, writeKey, cash, region, key) {
     const partial = kind.value === "partial";
     const plan = { duration: duration.valueAsNumber, unit: unit.value, kind: kind.value, percent: percent.valueAsNumber };
     const result = Payroll.leaveEstimate(pay, plan);
-    const limit = unit.value === "days" ? pay.days : pay.days * pay.hours;
+    const days = pay.rosterDays ?? pay.days;
+    const limit = unit.value === "days" ? days : days * (pay.rosterHours ?? pay.hours);
     const unitName = unit.value === "days" ? t("個工作日") : t("小時");
     duration.max = limit;
     $("percent-field").hidden = !partial;
@@ -74,7 +75,7 @@ function mountLeavePlanner(getPay, readKey, writeKey, cash, region, key) {
   }
   unit.addEventListener("change", () => {
     if (lastUnit !== unit.value && Number.isFinite(duration.valueAsNumber)) {
-      const hours = getPay().hours;
+      const pay = getPay(), hours = pay.rosterHours ?? pay.hours;
       const converted = unit.value === "hours" ? duration.valueAsNumber * hours : duration.valueAsNumber / hours;
       duration.value = Number(converted.toFixed(8));
     }

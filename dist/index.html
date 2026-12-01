@@ -7,18 +7,22 @@
   <meta name="description" content="掛住出糧街機，睇住收入逐毫秒累積。有隻打字貓陪工，亦可以試算放假後今個月預計可袋幾多。">
   <title>出糧街機 · 打工人出糧台</title>
   <link rel="icon" href="assets/coin.png" type="image/png">
-  <link rel="stylesheet" href="style.css?v=126f76a47a">
-  <script defer src="payroll.js?v=66da2503a9"></script>
+  <link rel="stylesheet" href="style.css?v=623ec6986d">
+  <script defer src="roster.js?v=57157579a1"></script>
+  <script defer src="payroll.js?v=f558a351b9"></script>
   <script defer src="icons.js?v=bc249b56df"></script>
   <script defer src="locales.js?v=5dc461c962"></script>
   <script defer src="life-copy.js?v=0e5734c555"></script>
-  <script defer src="destinations.js?v=f9ad13d4b2"></script>
-  <script defer src="leave.js?v=8afd710844"></script>
-  <script defer src="pin.js?v=8b5ba85dee"></script>
+  <script defer src="destinations.js?v=bf5140ee72"></script>
+  <script defer src="leave.js?v=98c3c59984"></script>
+  <script defer src="roster-copy.js?v=4eec95320f"></script>
+  <script defer src="calendar.js?v=f45104b4a2"></script>
+  <script defer src="pet.js?v=40cecdc390"></script>
+  <script defer src="pin.js?v=ce81064caf"></script>
   <script defer src="rewards.js?v=255b67fbda"></script>
   <script defer src="treats.js?v=c007c2812f"></script>
   <script defer src="collection.js?v=0c96900824"></script>
-  <script defer src="app.js?v=c40cd696d5"></script>
+  <script defer src="app.js?v=e92435cb0a"></script>
 </head>
 <body>
   <header class="topbar">
@@ -53,6 +57,7 @@
       </div>
       <div class="intro-tools">
         <time id="today" class="today"><canvas data-pixel="calendar" aria-hidden="true"></canvas><span></span></time>
+        <a href="#calendar" class="collection-launch roster-launch"><canvas data-pixel="calendar" aria-hidden="true"></canvas><span id="cal-open">開更表</span></a>
         <button type="button" class="collection-launch lunch-launch" id="lunch-button" aria-haspopup="dialog" aria-controls="treat-dialog">
           <canvas data-pixel="meal" aria-hidden="true"></canvas><span id="lunch-label">準備食飯</span>
         </button>
@@ -111,6 +116,8 @@
       <div class="dialog-head"><h2 id="pin-help-title"><canvas data-pixel="popout" aria-hidden="true"></canvas>置頂陪工小窗</h2><button type="button" class="icon-button" id="pin-dismiss" aria-label="關閉小窗說明"><canvas data-pixel="cross" aria-hidden="true"></canvas></button></div>
       <p class="dialog-copy" id="pin-help-message"></p>
       <div class="pin-stage"><canvas id="pin-canvas" width="800" height="300" aria-hidden="true" hidden></canvas><video id="pin-preview" controls muted playsinline preload="metadata"></video></div>
+      <div class="pet-pad" id="pet-pad" role="group" aria-labelledby="pin-help-title" hidden></div>
+      <p class="pet-reply" id="pet-reply" role="status"></p>
       <p id="pin-state" class="pin-state" role="status"></p>
       <div class="pin-options"><button type="button" class="action-primary" id="retry-pin-video" hidden></button><button type="button" class="action-secondary" id="pin-cat"></button></div>
       <button type="button" class="text-button regular-popup" id="ordinary-popup">開普通小窗</button>
@@ -131,6 +138,29 @@
       </article>
     </section>
 
+    <section class="panel calendar-panel" id="calendar" aria-labelledby="cal-title">
+      <div class="calendar-head"><h2 id="cal-heading"><canvas data-pixel="calendar" aria-hidden="true"></canvas><span id="cal-title">返工更表</span></h2>
+        <button class="action-secondary" type="button" id="cal-week"></button></div>
+      <div class="calendar-layout">
+        <div class="month-sheet">
+          <div class="month-toolbar"><h3 id="cal-month" aria-live="polite"></h3>
+            <div><button type="button" class="cal-arrow" id="cal-prev">‹</button><button type="button" id="cal-today"></button><button type="button" class="cal-arrow" id="cal-next">›</button></div></div>
+          <div id="cal-weekdays" class="cal-weekdays" aria-hidden="true"></div>
+          <div id="cal-days" class="cal-days" role="group" aria-labelledby="cal-month"></div>
+          <div class="cal-legend" id="cal-legend"></div>
+        </div>
+        <div class="cal-side">
+          <div class="cal-summary"><span id="cal-forecast-label"></span><strong id="cal-forecast"></strong>
+            <dl><div><dt id="cal-earned-label"></dt><dd id="cal-earned"></dd></div><div><dt id="cal-hours-label"></dt><dd id="cal-hours"></dd></div><div><dt id="cal-hourly-label"></dt><dd id="cal-hourly"></dd></div></dl>
+          </div>
+          <div class="cal-detail"><h3 id="cal-date"></h3><p><b class="cal-kind" id="cal-kind"></b><span id="cal-period"></span></p>
+            <div class="cal-day-pay"><span id="cal-day-label"></span><strong id="cal-day-pay"></strong></div>
+            <button class="action-secondary" type="button" id="cal-edit"></button></div>
+        </div>
+      </div>
+      <div class="cal-clock"><div><strong id="cal-mode"></strong><p id="cal-auto-note"></p></div><button class="action-primary" id="cal-toggle" type="button"></button></div>
+      <p class="cal-foot" id="cal-formula"></p><p id="cal-message" class="cal-feedback" role="status"></p>
+    </section>
     <section class="panel leave-panel" id="leave-lab" aria-labelledby="leave-title">
       <div class="panel-title"><h2 id="leave-title"><canvas data-pixel="calendar" aria-hidden="true"></canvas>休假試算</h2></div>
       <p class="leave-intro">揀個假期長度，睇吓今個月有幾多收入可以安排。</p>
@@ -218,17 +248,30 @@
     <div class="treat-notice"><span role="status" id="treat-status"></span><button class="text-button" type="button" id="treat-undo" hidden></button></div>
   </dialog>
 
+  <dialog class="dialog roster-dialog" id="cal-dialog" aria-labelledby="cal-dialog-title">
+    <div class="dialog-head"><h2 id="cal-dialog-title"></h2><button class="icon-button" type="button" id="cal-close" data-close><canvas data-pixel="cross" aria-hidden="true"></canvas></button></div>
+    <form id="cal-form">
+      <p class="dialog-copy" id="cal-source"></p>
+      <fieldset id="cal-week-field"><legend id="cal-week-label"></legend><div class="cal-checks" id="cal-checks"></div></fieldset>
+      <div id="cal-kind-field"><label for="cal-kind-select" id="cal-kind-label"></label><select id="cal-kind-select"></select></div>
+      <div id="cal-time-fields" class="form-row"><div><label for="cal-start" id="cal-start-label"></label><input type="time" id="cal-start" required></div><div><label for="cal-end" id="cal-end-label"></label><input type="time" id="cal-end" required></div></div>
+      <p id="cal-overnight" class="cal-overnight" hidden></p>
+      <div id="cal-percent-field" hidden><label id="cal-percent-label" for="cal-percent"></label><input id="cal-percent" type="number" min="0" max="100" step="any" inputmode="decimal"></div>
+      <p id="cal-error" role="alert"></p><div class="dialog-buttons"><button type="button" id="cal-cancel" class="action-secondary" data-close></button><button type="submit" id="cal-save" class="action-primary"></button></div>
+      <button id="cal-reset" type="button" class="text-button" hidden></button>
+    </form>
+  </dialog>
   <dialog class="dialog settings-dialog" id="settings" aria-labelledby="settings-title">
     <div class="dialog-head"><h2 id="settings-title"><canvas data-pixel="gear" aria-hidden="true"></canvas>薪金設定</h2><button type="button" class="icon-button" data-close aria-label="關閉薪金設定"><canvas data-pixel="cross" aria-hidden="true"></canvas></button></div>
     <form id="settings-form">
       <p class="dialog-copy" id="settings-copy"></p>
       <label for="salary">每月人工</label>
       <div class="field-wrap"><span>HK$</span><input type="number" inputmode="decimal" id="salary" min="0.01" max="99999999.99" step="0.01" required></div>
-      <div class="form-row">
+      <div class="form-row" id="manual-pay-fields">
         <div><label for="days">每月工作日數</label><div class="field-wrap"><input type="number" inputmode="numeric" id="days" min="1" max="31" step="1" required><span>日</span></div></div>
         <div><label for="hours">每日工時</label><div class="field-wrap"><input type="number" inputmode="decimal" id="hours" min="0.25" max="24" step="0.25" required><span>小時</span></div></div>
       </div>
-      <label class="check-row"><input type="checkbox" id="auto-stop"><span>計滿每日工時就自動收工</span></label>
+      <label class="check-row" id="manual-stop-field"><input type="checkbox" id="auto-stop"><span>計滿每日工時就自動收工</span></label>
       <div class="pay-preview"><span>折算時薪</span><strong id="rate-preview">—</strong></div>
       <button class="action-primary dialog-action" id="save-pay" type="submit">儲存並開工</button>
     </form>

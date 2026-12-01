@@ -3,10 +3,10 @@ const Destinations = (() => {
   const regionKey = "payroll-arcade.region.v1";
   const sceneKey = code => "payroll-arcade.scene.v1." + code;
   const artwork = {
-    "zh-HK": { poster: "assets/cat-keyboard.jpg", loop: "assets/cat-keyboard.gif", atlas: "assets/typing-frames.jpg", video: "assets/companion-hk.mp4" },
-    "zh-MO": { poster: "assets/cat-keyboard-mo.jpg", loop: "assets/cat-keyboard-mo.gif", atlas: "assets/typing-frames-mo.jpg", video: "assets/companion-mo.mp4" },
-    "zh-TW": { poster: "assets/cat-keyboard-tw.jpg", loop: "assets/cat-keyboard-tw.gif", atlas: "assets/typing-frames-tw.jpg", video: "assets/companion-tw.mp4" },
-    "en-US": { poster: "assets/cat-keyboard-us.jpg", loop: "assets/cat-keyboard-us.gif", atlas: "assets/typing-frames-us.jpg", video: "assets/companion-us.mp4" },
+    "zh-HK": { poster: "assets/cat-keyboard.jpg", loop: "assets/cat-keyboard.gif", atlas: "assets/typing-frames.jpg", video: "assets/companion-hk.mp4", petVideo: "assets/pet-hk.mp4" },
+    "zh-MO": { poster: "assets/cat-keyboard-mo.jpg", loop: "assets/cat-keyboard-mo.gif", atlas: "assets/typing-frames-mo.jpg", video: "assets/companion-mo.mp4", petVideo: "assets/pet-mo.mp4" },
+    "zh-TW": { poster: "assets/cat-keyboard-tw.jpg", loop: "assets/cat-keyboard-tw.gif", atlas: "assets/typing-frames-tw.jpg", video: "assets/companion-tw.mp4", petVideo: "assets/pet-tw.mp4" },
+    "en-US": { poster: "assets/cat-keyboard-us.jpg", loop: "assets/cat-keyboard-us.gif", atlas: "assets/typing-frames-us.jpg", video: "assets/companion-us.mp4", petVideo: "assets/pet-us.mp4" },
   };
   const codes = Object.keys(artwork);
   const cityNames = ["香港", "澳門", "台北", "紐約"];

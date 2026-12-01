@@ -13,6 +13,8 @@ function mountPinnedCompanion(readShift, motionEnabled, region, destination) {
   const sans = '"PingFang HK", "PingFang TC", system-ui, sans-serif';
   const mono = 'ui-monospace, Menlo, Consolas, monospace';
   const copy = ArcadeLife.get(region.code);
+  const petCopy = ArcadeRosterCopy.get(region.code);
+  const hasPet = Boolean(destination.petVideo);
   const video = document.getElementById("pin-preview");
   const liveCanvas = document.getElementById("pin-canvas");
   const alternate = document.getElementById("pin-cat");
@@ -25,10 +27,38 @@ function mountPinnedCompanion(readShift, motionEnabled, region, destination) {
   const canStream = typeof HTMLCanvasElement.prototype.captureStream === "function";
   const nativeCaptions = typeof video.webkitSetPresentationMode === "function" &&
     typeof video.addTextTrack === "function" && typeof VTTCue === "function" && Boolean(destination.video);
-  const canLive = canStream || nativeCaptions;
+  const canLive = nativeCaptions || (!hasPet && canStream);
+  const pad = document.getElementById("pet-pad");
+  const reply = document.getElementById("pet-reply");
+  const setPetControls = hasPet ? ArcadePet.controls(document, pad, petCopy, act) : null;
   let floating = null, stage = null, opening = false, generation = 0;
   let payTrack, payCue;
   let artRequested = false;
+  let requestedAction;
+  function petMovie() { return hasPet && stage && !stage.stream && !stage.legacy; }
+  function act(id) {
+    if (!petMovie() || !ArcadePet.choose(video, id, motionEnabled())) return;
+    requestedAction = id; reply.textContent = petCopy.petReplies[id];
+    updatePet(); refreshCaption();
+  }
+  function updatePet() {
+    if (!hasPet) return;
+    const enabled = petMovie();
+    pad.hidden = !enabled;
+    if (!enabled) { reply.textContent = ""; return; }
+    const id = ArcadePet.actionAt(video.currentTime);
+    if (id !== requestedAction) reply.textContent = "";
+    setPetControls(id, video.readyState >= 1);
+  }
+  function payLabel(shift) {
+    if (shift.payLabel) return (shift.demo ? t("試玩") : "") + shift.payLabel;
+    return shift.status === "running" ? (shift.demo ? t("試玩").trim().replace(/\s*·$/, "") : t("今更已賺")) :
+      t(shift.status === "finished" ? "已收工" : "已暫停");
+  }
+  function formatPay(shift) {
+    const [major, fraction] = shift.earned.toFixed(6).split(".");
+    return region.symbol + money.format(Number(major)) + "." + fraction;
+  }
 
   function loadArt() {
     if (artRequested) return;
@@ -118,7 +148,7 @@ function mountPinnedCompanion(readShift, motionEnabled, region, destination) {
   function prime() { loadArt(); }
   function reflect() {
     const on = Boolean(floating);
-    const name = t(on ? "收起置頂窗" : "置頂小窗");
+    const name = hasPet && !on ? petCopy.petPin : t(on ? "收起置頂窗" : "置頂小窗");
     label.textContent = name;
     document.getElementById("cat-pin-label").textContent = name;
     for (const control of [button, inlineButton]) {
@@ -126,13 +156,14 @@ function mountPinnedCompanion(readShift, motionEnabled, region, destination) {
       control.disabled = opening;
     }
     dismiss.setAttribute("aria-label", on ? name : t("關閉小窗說明"));
+    updatePet();
     if (!stage) return;
     const live = stage.kind === "live";
-    retry.textContent = floating?.video ? t("收起置頂窗") : live ? copy.pinLive : copy.pinNative;
+    retry.textContent = floating?.video ? t("收起置頂窗") : live ? (hasPet ? petCopy.petLive : copy.pinLive) : (petMovie() ? petCopy.petPin : copy.pinNative);
     retry.hidden = !canPresent;
     retry.disabled = opening || (!floating && !(video.readyState >= 1 && video.videoWidth > 0));
     alternate.hidden = !live && (!canLive || stage.failedLive) || on;
-    alternate.textContent = live ? copy.pinCat : copy.pinLive;
+    alternate.textContent = live ? (hasPet ? petCopy.petCatOnly : copy.pinCat) : copy.pinLive;
   }
   function nativeActive() {
     return document.pictureInPictureElement === video || video.webkitPresentationMode === "picture-in-picture";
@@ -155,12 +186,13 @@ function mountPinnedCompanion(readShift, motionEnabled, region, destination) {
   function refreshCaption() {
     if (!stage?.captions || !payCue) return;
     const shift = readShift(Date.now());
-    const label = shift.status === "running" ? (shift.demo ? t("試玩") : t("今更已賺"))
-      : t(shift.status === "finished" ? "已收工" : "已暫停");
-    const [major, fraction] = shift.earned.toFixed(6).split(".");
-    const caption = label + " · " + region.symbol + money.format(Number(major)) + "." + fraction;
+    const name = petMovie() ? petCopy.petNames[ArcadePet.actionAt(video.currentTime)] + " · " : "";
+    const caption = name + payLabel(shift) + " · " + formatPay(shift);
     if (payCue.text !== caption) payCue.text = caption;
-    const hold = !motionEnabled() || shift.status !== "running";
+    applyMotion(shift);
+  }
+  function applyMotion(shift) {
+    const hold = !motionEnabled() || (!petMovie() && shift.status !== "running");
     if (hold !== stage.hold) {
       stage.hold = hold;
       if (hold) video.pause();
@@ -177,11 +209,11 @@ function mountPinnedCompanion(readShift, motionEnabled, region, destination) {
     }
     payTrack.mode = "showing";
   }
-  function selectMode(kind, failedLive = false) {
+  function selectMode(kind, failedLive = false, legacy = false) {
     stopMedia();
-    const next = { kind, failedLive };
+    const next = { kind, failedLive, legacy };
     stage = next;
-    video.setAttribute("aria-label", kind === "clip" ? copy.previewCat : copy.pinLive);
+    video.setAttribute("aria-label", hasPet && !legacy ? petCopy.petTitle : kind === "clip" ? copy.previewCat : copy.pinLive);
     video.muted = true; video.playsInline = true; video.controls = true;
     video.poster = destination.poster;
     if (kind === "live" && nativeCaptions) {
@@ -209,11 +241,11 @@ function mountPinnedCompanion(readShift, motionEnabled, region, destination) {
         offer("clip", copy.pinRetry, true); return;
       }
     } else {
-      video.src = destination.video;
+      video.src = !legacy && destination.petVideo || destination.video;
       video.load();
-      if (next.captions) {
-        refreshCaption();
-        next.frames = setInterval(refreshCaption, 160);
+      if (next.captions || hasPet) {
+        const tick = () => { if (next.captions) refreshCaption(); else applyMotion(readShift(Date.now())); updatePet(); };
+        tick(); next.frames = setInterval(tick, 160);
       }
     }
     if (!next.hold) void video.play().catch(() => {});
@@ -222,48 +254,55 @@ function mountPinnedCompanion(readShift, motionEnabled, region, destination) {
   }
   function stageNote() {
     if (!stage) return;
-    status.textContent = floating?.video ? copy.pinOn : !canPresent ? copy.pinUnavailable : stage.kind === "clip" ? copy.pinLimited : copy.pinIntro;
+    status.textContent = floating?.video ? copy.pinOn : !canPresent ? copy.pinUnavailable : stage.kind === "clip" ? (hasPet ? petCopy.petVideoOnly : copy.pinLimited) : petMovie() ? "" : copy.pinIntro;
   }
-  function offer(kind, message, failedLive = false) {
-    document.getElementById("pin-help-message").textContent = message || "";
+  function offer(kind, message, failedLive = false, legacy = false) {
+    document.getElementById("pin-help-message").textContent = [message,
+      hasPet ? (typeof video.webkitSetPresentationMode === "function" ? petCopy.petNativeHelp : petCopy.petDocumentHelp) : ""].filter(Boolean).join(" ");
     // A modeless player stays rendered while the user works with the dashboard or another app.
     if (!help.open) {
       help.show();
       help.scrollIntoView?.({ block: "center" });
     }
-    selectMode(kind, failedLive);
+    selectMode(kind, failedLive, legacy);
   }
   function closedImmediately(session) {
     return !session.closing && performance.now() - session.openedAt < 700;
   }
   async function openDocument(ticket) {
     // Request the OS window directly inside the user's gesture.
-    const win = await docPip.requestWindow({ width: 340, height: 136 });
+    const win = await docPip.requestWindow(hasPet ? { width: 390, height: 178 } : { width: 340, height: 136 });
     if (ticket !== generation) { win.close(); return; }
     try {
       const doc = win.document;
       doc.documentElement.lang = region.code; doc.title = t("出糧街機 · 置頂陪工");
-      const style = doc.createElement("style");
-      style.textContent = "html,body{margin:0;overflow:hidden;background:#151d14;color-scheme:dark}canvas{display:block;position:fixed;inset:0;width:100vw;height:100dvh;object-fit:contain}";
-      doc.head.append(style);
-      const canvas = canvasIn(doc);
-      canvas.setAttribute("role", "img");
-      doc.body.replaceChildren(canvas);
-      let lastLabel = 0;
-      const paint = () => {
-        const description = draw(canvas);
-        if (Date.now() - lastLabel >= 1000) {
-          canvas.setAttribute("aria-label", description);
-          lastLabel = Date.now();
-        }
-      };
-      paint();
-      // The timer belongs to the visible PiP document even when the main tab is in the background.
-      const timer = win.setInterval(paint, 80);
+      let cleanup;
+      if (hasPet) {
+        cleanup = ArcadePet.floating(win, destination, petCopy, readShift, motionEnabled, formatPay, payLabel);
+      } else {
+        const style = doc.createElement("style");
+        style.textContent = "html,body{margin:0;overflow:hidden;background:#151d14;color-scheme:dark}canvas{display:block;position:fixed;inset:0;width:100vw;height:100dvh;object-fit:contain}";
+        doc.head.append(style);
+        const canvas = canvasIn(doc);
+        canvas.setAttribute("role", "img");
+        doc.body.replaceChildren(canvas);
+        let lastLabel = 0;
+        const paint = () => {
+          const description = draw(canvas);
+          if (Date.now() - lastLabel >= 1000) {
+            canvas.setAttribute("aria-label", description);
+            lastLabel = Date.now();
+          }
+        };
+        paint();
+        // The timer belongs to the visible PiP document even when the main tab is in the background.
+        const timer = win.setInterval(paint, 80);
+        cleanup = () => win.clearInterval(timer);
+      }
       const session = { win, openedAt: performance.now(), closing: false };
       floating = session;
       win.addEventListener("pagehide", () => {
-        win.clearInterval(timer);
+        cleanup();
         if (floating !== session) return;
         floating = null;
         reflect();
@@ -287,7 +326,7 @@ function mountPinnedCompanion(readShift, motionEnabled, region, destination) {
     stageNote(); reflect();
   }
   video.addEventListener("enterpictureinpicture", entered);
-  video.addEventListener("timeupdate", refreshCaption);
+  for (const event of ["timeupdate", "seeked"]) video.addEventListener(event, () => { updatePet(); refreshCaption(); });
   video.addEventListener("leavepictureinpicture", left);
   video.addEventListener("webkitpresentationmodechanged", () => {
     if (video.webkitPresentationMode === "picture-in-picture") entered();
@@ -295,7 +334,9 @@ function mountPinnedCompanion(readShift, motionEnabled, region, destination) {
   });
   for (const event of ["loadedmetadata", "loadeddata", "canplay", "playing", "resize"]) video.addEventListener(event, reflect);
   video.addEventListener("error", () => {
-    if (stage?.kind === "live" && !floating) offer("clip", copy.pinRetry, true);
+    if (stage && !floating && hasPet && !stage.legacy && !stage.stream && video.error) {
+      offer(stage.kind, copy.pinRetry, true, true);
+    } else if (stage?.kind === "live" && !floating) offer("clip", copy.pinRetry, true, stage.legacy);
     else if (stage && video.error) status.textContent = copy.pinUnavailable;
   });
   async function present() {
@@ -371,5 +412,6 @@ function mountPinnedCompanion(readShift, motionEnabled, region, destination) {
     ++generation; opening = false; stopMedia(); reflect();
   });
   window.addEventListener("pagehide", () => void close());
-  return { prime, close };
+  if (hasPet) { document.getElementById("pin-help-title").lastChild.textContent = petCopy.petTitle; reflect(); }
+  return { prime, close, inline() { offer(canLive && canPresent ? "live" : "clip"); } };
 }
