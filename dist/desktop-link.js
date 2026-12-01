@@ -1,0 +1,287 @@
+const DesktopPetLink = (() => {
+  "use strict";
+  const storageKey = "payroll-arcade.desktop-link.v1";
+  function parse(value) {
+    const match = /^(\d{1,5})\.([a-f0-9]{16})\.([A-Za-z0-9_-]{43})$/.exec(value || "");
+    return match && +match[1] >= 1024 && +match[1] <= 65535
+      ? { port: +match[1], id: match[2], key: match[3] }
+      : null;
+  }
+  function base64(bytes) {
+    let str = "";
+    for (let i = 0; i < bytes.length; i += 8192) str += String.fromCharCode(...bytes.subarray(i, i + 8192));
+    return btoa(str);
+  }
+  async function seal(link, region, state) {
+    const raw = Uint8Array.from(atob(link.key.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+    const key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt"]);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const bytes = new TextEncoder().encode(JSON.stringify({ version: 1, region, state }));
+    const cipher = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, bytes);
+    return { id: link.id, iv: base64(iv), data: base64(new Uint8Array(cipher)) };
+  }
+  function mount(region, ledger) {
+    const $ = (id) => document.getElementById(id);
+    const choose = (hk, tw, en) => (region.code === "en-US" ? en : region.code === "zh-TW" ? tw : hk);
+    const ui = {
+      title: choose("3D 桌寵", "3D 桌面貓咪", "3D desktop cat"),
+      about: choose(
+        "下載並打開 Payroll Arcade Pet，再喺貓嘅選單揀「連接出糧街機」。",
+        "下載並開啟 Payroll Arcade Pet，再從貓咪選單選擇「連接出糧街機」。",
+        "Download and open Payroll Arcade Pet, then choose “Connect to Payroll Arcade” in the cat’s menu.",
+      ),
+      downloaded: choose("版本詳情同安裝方法", "版本說明與安裝方式", "Release notes and installation"),
+      confirm: choose("連接呢份紀錄", "連接這份紀錄", "Connect this shift"),
+      explain: choose(
+        "將呢個地區嘅薪金同更表同步到呢部電腦嘅桌寵。",
+        "將這個地區的薪資與班表同步至這台電腦的桌面貓咪。",
+        "Share this region’s pay and schedule with the cat on this computer.",
+      ),
+      saved: choose(
+        "已同步。可以切去其他 app 繼續做嘢。",
+        "已同步。可以切換到其他應用程式繼續工作。",
+        "Synced. Your cat can keep working while you switch apps.",
+      ),
+      retry: choose("再試直連", "重試直接連線", "Retry direct connection"),
+      relay: choose("開本機連線分頁", "開啟本機連線分頁", "Open local connection tab"),
+      waiting: choose("同步緊⋯", "同步中⋯", "Syncing…"),
+      offline: choose(
+        "未連到桌寵。確認 app 已開，或者用本機連線分頁。",
+        "尚未連到貓咪。確認應用程式已開啟，或使用本機連線分頁。",
+        "Couldn’t reach the cat. Open the app, or use the local connection tab.",
+      ),
+      expired: choose(
+        "請喺桌寵選單再揀「連接出糧街機」。",
+        "請從貓咪選單再次選擇「連接出糧街機」。",
+        "Choose “Connect to Payroll Arcade” again in the cat’s menu.",
+      ),
+      stop: choose("停止同步", "停止同步", "Stop syncing"),
+      paste: choose(
+        "或者貼上桌寵選單複製嘅配對碼",
+        "或貼上從貓咪選單複製的配對碼",
+        "Or paste a pairing code from the cat’s menu",
+      ),
+      invalid: choose("配對碼格式唔啱。", "配對碼格式有誤。", "Check the pairing code."),
+      popup: choose(
+        "請允許呢個網站開啟本機連線分頁。",
+        "請允許這個網站開啟本機連線分頁。",
+        "Allow this site to open the local connection tab.",
+      ),
+    };
+    const dialog = $("desktop-dialog"),
+      status = $("desktop-status"),
+      connect = $("desktop-connect"),
+      relayButton = $("desktop-relay");
+    const codeField = $("desktop-code");
+    $("desktop-label").textContent = $("desktop-title").textContent = ui.title;
+    $("desktop-download").textContent = ui.downloaded;
+    $("desktop-paste-label").textContent = ui.paste;
+    $("desktop-forget").textContent = ui.stop;
+    relayButton.textContent = ui.relay;
+    function read() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(storageKey));
+        return saved?.region === region.code ? parse(saved.code) : null;
+      } catch {
+        return null;
+      }
+    }
+    let link = read(),
+      invite = null,
+      consent = false,
+      relay = null,
+      inflight,
+      ticket = 0;
+    let sent = "",
+      lastStatus = "",
+      busy = false,
+      queued = false;
+    const origin = () => "http://127.0.0.1:" + link.port;
+    function refresh() {
+      $("desktop-intro").textContent =
+        invite || link ? region.label + " · " + region.currency + " — " + ui.explain : ui.about;
+      connect.hidden = !invite && !link && !codeField.value.trim();
+      connect.textContent = invite || codeField.value.trim() ? ui.confirm : ui.retry;
+      relayButton.hidden = !link;
+      $("desktop-forget").hidden = !link;
+      status.textContent = lastStatus;
+    }
+    function message(value) {
+      lastStatus = value;
+      refresh();
+    }
+    function open() {
+      refresh();
+      if (!dialog.open) dialog.showModal();
+    }
+    function fromHash() {
+      if (location.hash === "#desktop-pet") {
+        open();
+        return;
+      }
+      if (!location.hash.startsWith("#deskpet=")) return;
+      invite = parse(location.hash.slice(9));
+      history.replaceState(null, "", location.pathname + location.search + "#desktop-pet");
+      lastStatus = invite ? "" : ui.invalid;
+      open();
+    }
+    async function sendViaRelay(packet) {
+      const request = ++ticket;
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          inflight = null;
+          reject(new Error("timeout"));
+        }, 4500);
+        inflight = {
+          request,
+          finish(code) {
+            clearTimeout(timer);
+            inflight = null;
+            resolve(code);
+          },
+        };
+        relay.postMessage({ kind: "arcade-pet-sync", packet, request }, origin());
+      });
+    }
+    async function flush(force = false) {
+      if (!link) return;
+      if (busy) {
+        queued = true;
+        return;
+      }
+      const current = link,
+        state = ledger(),
+        signature = current.id + "/" + (state.deskRevision ?? 0);
+      if (!force && signature === sent) return;
+      busy = true;
+      try {
+        const packet = await seal(current, region.code, state);
+        if (link !== current) return;
+        let code;
+        if (relay && !relay.closed) code = await sendViaRelay(packet);
+        else {
+          const response = await fetch(origin() + "/sync", {
+            method: "POST",
+            mode: "cors",
+            credentials: "omit",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(packet),
+            signal: AbortSignal.timeout(4500),
+          });
+          code = response.status;
+        }
+        if (link !== current) return;
+        if (code === 204) {
+          sent = signature;
+          if (consent) {
+            try {
+              localStorage.setItem(
+                storageKey,
+                JSON.stringify({ code: [link.port, link.id, link.key].join("."), region: region.code }),
+              );
+            } catch {
+              /* Session-only sync. */
+            }
+            consent = false;
+          }
+          message(ui.saved);
+        } else message(code === 403 || code === 409 ? ui.expired : ui.offline);
+      } catch {
+        if (link === current) message(ui.offline);
+      } finally {
+        busy = false;
+        if (queued) {
+          queued = false;
+          void flush();
+        }
+      }
+    }
+    connect.addEventListener("click", () => {
+      if (codeField.value.trim()) {
+        invite = parse(codeField.value.trim());
+        if (!invite) {
+          message(ui.invalid);
+          return;
+        }
+        codeField.value = "";
+      }
+      if (invite) {
+        link = invite;
+        invite = null;
+        consent = true;
+        relay = null;
+        sent = "";
+      }
+      if (link) {
+        message(ui.waiting);
+        void flush(true);
+      }
+    });
+    relayButton.addEventListener("click", () => {
+      const params = new URLSearchParams({ site: location.origin, lang: region.code });
+      sent = "";
+      message(ui.waiting);
+      relay = window.open(origin() + "/link#" + params, "payroll-cat-" + link.id, "popup,width=380,height=230");
+      if (!relay) message(ui.popup);
+    });
+    window.addEventListener("message", (event) => {
+      if (
+        !link ||
+        event.origin !== origin() ||
+        !event.source ||
+        (relay && !relay.closed && event.source !== relay)
+      )
+        return;
+      if (event.data?.kind === "arcade-pet-ready") {
+        const first = relay !== event.source || !sent || lastStatus !== ui.saved;
+        relay = event.source;
+        if (first) void flush(true);
+      } else if (
+        event.source === relay &&
+        event.data?.kind === "arcade-pet-result" &&
+        event.data.request === inflight?.request
+      ) {
+        inflight.finish(event.data.code);
+      }
+    });
+    $("desktop-forget").addEventListener("click", () => {
+      try {
+        localStorage.removeItem(storageKey);
+      } catch {
+        /* Session-only. */
+      }
+      if (relay && !relay.closed) relay.close();
+      link = invite = relay = null;
+      sent = "";
+      consent = false;
+      message("");
+    });
+    // A new pairing in another tab replaces the previous browser subscription.
+    window.addEventListener("storage", (event) => {
+      if (event.key !== storageKey) return;
+      link = read();
+      relay = null;
+      sent = "";
+      consent = false;
+      lastStatus = "";
+      refresh();
+      void flush();
+    });
+    window.addEventListener("hashchange", fromHash);
+    codeField.addEventListener("input", refresh);
+    $("desktop-pet").addEventListener("click", open);
+    fromHash();
+    refresh();
+    // On wake or reopening the app, an unsent edit is retried without ticking across the network.
+    setInterval(() => {
+      if (!sent || (link && sent !== link.id + "/" + (ledger().deskRevision ?? 0))) void flush();
+    }, 15000);
+    return {
+      changed() {
+        void flush();
+      },
+    };
+  }
+  return { mount, parse, seal };
+})();
+if (typeof module !== "undefined" && module.exports) module.exports = DesktopPetLink;

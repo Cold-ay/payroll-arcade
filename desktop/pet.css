@@ -1,0 +1,76 @@
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  user-select: none;
+}
+body {
+  font-family: system-ui, sans-serif;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+}
+#cat {
+  display: block;
+  position: absolute;
+  top: 0;
+  width: 100%;
+  height: 84%;
+  touch-action: none;
+}
+#bubble {
+  position: relative;
+  margin-bottom: 4%;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.26em;
+  max-width: 96%;
+  white-space: nowrap;
+  padding: 0.35em 0.65em;
+  border-radius: 1em;
+  border: 1px solid #80856a;
+  background: #202522;
+  color: #e8eedb;
+  box-shadow: 0 2px 4px #13191540;
+  font-size: clamp(10px, 4.5vw, 17px);
+  line-height: 1.2;
+  font-weight: 620;
+  touch-action: none;
+}
+#bubble i {
+  align-self: center;
+  width: 0.45em;
+  height: 0.45em;
+  min-width: 0.45em;
+  border-radius: 100%;
+  background: #fac482;
+}
+#bubble[data-status="running"] i {
+  background: #b9ef7d;
+}
+#amount,
+#tail {
+  font-family: ui-monospace, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+#amount {
+  color: #d5ff98;
+  font-size: 1.12em;
+}
+#tail {
+  color: #b7ca9c;
+  margin-left: -0.3em;
+  font-size: 0.78em;
+}
+#shift {
+  font-size: 0.75em;
+}
+#bubble[data-long="true"] #shift {
+  display: none;
+}

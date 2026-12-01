@@ -1,0 +1,16 @@
+{
+  "name": "payroll-arcade-pet",
+  "productName": "Payroll Arcade Pet",
+  "version": "1.0.0",
+  "private": true,
+  "description": "An always-on-top typing cat connected to your Payroll Arcade shift",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test tests/*.test.cjs",
+    "package:pet": "node desktop/package.mjs",
+    "test:desktop": "electron . --pet-smoke"
+  },
+  "dependencies": { "three": "0.187.0" },
+  "devDependencies": { "@electron/packager": "20.3.1", "electron": "45.5.0" }
+}

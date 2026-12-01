@@ -47,6 +47,7 @@
   let backgroundTick = 0;
   let titleUpdatedAt = -Infinity;
   let companion = false;
+  let desktopPet;
   let catOnscreen = true;
   let catFrame = "";
 
@@ -114,8 +115,11 @@
   async function transact(change) {
     const apply = () => {
       const current = (usableStorage && readState()) || state;
-      const updated = change(current, Date.now());
-      if (updated !== current) writeKey(STORE, JSON.stringify(updated));
+      let updated = change(current, Date.now());
+      if (updated !== current) {
+        updated = { ...updated, deskRevision: (current.deskRevision || 0) + 1 };
+        writeKey(STORE, JSON.stringify(updated));
+      }
       adopt(updated);
     };
     if (!navigator.locks) return apply();
@@ -127,6 +131,7 @@
     const switchedProfile = state.demo !== updated.demo;
     const oldPay = state.pay, oldPlan = state.roster, wasAuto = Boolean(state.rosterClock);
     state = updated;
+    desktopPet?.changed();
     const ratesChanged = PayRates.basis(oldPay) !== PayRates.basis(state.pay) || oldPay.salary !== state.pay.salary ||
       oldPay.days !== state.pay.days || oldPay.hours !== state.pay.hours;
     if (ratesChanged || oldPlan !== state.roster || wasAuto !== Boolean(state.rosterClock)) refreshLeave();
@@ -412,6 +417,8 @@
     const view = Payroll.snapshot(state, now);
     return { earned: view.earned, elapsed: view.elapsed, status: view.due ? "finished" : view.status || state.status, payLabel: view.payStatus && rosterCopy.statuses[view.payStatus], demo: state.demo };
   }, motionEnabled, region, destination);
+
+  desktopPet = DesktopPetLink.mount(region, () => state);
 
   function applyCompanion() {
     companion = location.hash === "#companion" || location.hash === "#companion-window";

@@ -40,6 +40,10 @@
 
 ## 置頂陪工小窗
 
+想喺 Mac 或 Windows 上將隻立體打字貓放喺其他 app 上面，可以用 [3D 桌寵](https://payroll-arcade.pages.dev/#desktop-pet)。下載對應嘅版本，解壓開啟，撳銀碼位置嘅「連接出糧街機」，喺平時打卡嗰個瀏覽器確認。桌寵同網站共用計薪程式，會跟手動打卡、三種薪制、自動收工、夜更同假期。暫停計薪時隻貓會抖吓；撳頭會郁身同送心心。
+
+拖隻貓就可以移位。透明位置可以直接撳到後面嘅 app。Mac 選單列或 Windows 通知區嘅貓圖示可以調較大小、開關全隻貓嘅滑鼠穿透，或者返主螢幕角落。位置、大小同最後同步嘅薪金會喺本機保存。關閉瀏覽器後仍會按最後一次同步嘅更表計薪。第一次連接或者轉地區時要喺網站確認；Safari 直連遇到限制時可以揀「開本機連線分頁」。[下載同安裝說明](https://github.com/Cold-ay/payroll-arcade/releases/tag/desktop-v1.0.0)
+
 撳「將陪工貓置頂」。貓會喺你揀嘅城市打字、揮鎬掘金、追毛線球同俾你摸頭。放假嗰陣都可以陪佢玩。支援文件畫中畫嘅桌面瀏覽器可以直接撳小窗內嘅動作掣，撳隻貓就會摸佢個頭。
 
 Mac Safari 會先顯示影片預覽，再撳「將貓同即時收入置頂」。保留原本分頁，切去其他 app 都睇到貓同銀碼。小窗顯示原生前後跳十秒掣時，可以用嚟轉動作，亦可以喺網頁直接指定動作。淨想睇貓就揀「只睇陪工貓」。如果裝置需要普通小窗，可以喺預覽下面開啟。
@@ -53,6 +57,16 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
 用瀏覽器開啟 `http://127.0.0.1:8000`。薪金、打卡紀錄同假期試算保存在該瀏覽器、該網址嘅 localStorage。
+
+桌寵使用 Electron 同 Three.js。開發環境使用 Node.js 24 或以上。
+
+```sh
+npm ci
+node node_modules/electron/install.js
+npm start
+```
+
+`npm run test:desktop` 會用獨立測試資料喺本機開一個出糧台同桌寵，驗證連線同互動。喺 Mac 執行 `npm run package:pet -- darwin arm64`，或者執行 `npm run package:pet -- win32 x64` 製作 Windows 版。將架構參數換成 `x64` 或 `arm64` 就可以分別製作其他版本。ZIP 輸出到 `desktop-out/`。
 
 ## Cloudflare Pages
 

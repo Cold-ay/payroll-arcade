@@ -183,6 +183,12 @@ button, h1, h2, .goal-name { line-break: strict; }
 #pin-help-message:empty { display:none; }
 .pin-state { margin:12px 0; font-size:.88rem; line-height:1.55; color:#c9c4cf; }
 .pin-options,.treat-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.desktop-download { display:inline-block; color:var(--purple); font-size:1rem; }
+.desktop-builds { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:6px; margin:12px 0 8px; }
+.desktop-builds a { border:1px solid #6b597a; background:#342b3c; color:#eddbff; text-align:center; padding:9px 5px; border-radius:5px; font-weight:650; text-decoration:none; }
+.desktop-builds a:hover,.desktop-builds a:focus-visible { background:#4a3958; border-color:var(--purple); }
+.desktop-code-label { display:block; margin:16px 0 5px; color:var(--muted); }
+#desktop-code { width:100%; margin:0 0 12px; padding:8px; color:inherit; background:#17161b; border:1px solid #695477; border-radius:5px; font:inherit; }
 .regular-popup { margin-top:12px; }
 .pin-options :disabled,.treat-actions :disabled { cursor:default; opacity:.55; }
 .inline-pin { white-space:nowrap; }
