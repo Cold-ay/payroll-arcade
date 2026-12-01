@@ -12,6 +12,7 @@ const maxBody = 2 * 1024 * 1024;
 function createBridge(saved, commit, { allowedOrigins = origins, now = Date.now } = {}) {
   let active = saved?.origin && saved?.key ? saved : null;
   let pending,
+    deferredClose,
     sessionOnly = false;
   let changes = Promise.resolve();
   function ordered(change) {
@@ -29,7 +30,7 @@ function createBridge(saved, commit, { allowedOrigins = origins, now = Date.now 
     return ["v2", server.address().port, pending.id, pending.key].join(".");
   }
 
-  async function accept(packet, source) {
+  async function accept(packet, source, closedAt) {
     if (!packet || typeof packet.iv !== "string" || typeof packet.data !== "string" || packet.iv.length !== 16)
       return 400;
     const newPair = pending && pending.id === packet.id && now() < pending.until;
@@ -52,6 +53,38 @@ function createBridge(saved, commit, { allowedOrigins = origins, now = Date.now 
       payload = JSON.parse(Buffer.concat([cipher.update(encrypted.subarray(0, -16)), cipher.final()]));
     } catch {
       return 403;
+    }
+    if (closedAt !== undefined) {
+      if (
+        newPair ||
+        payload?.version !== 1 ||
+        payload.action !== "pause-on-close" ||
+        payload.region !== active.region
+      )
+        return 403;
+      const rev = payload.revision,
+        current = active.state.deskRevision ?? 0;
+      if (
+        !Number.isSafeInteger(rev) ||
+        rev < 0 ||
+        !Number.isSafeInteger(closedAt) ||
+        closedAt < now() - 120000 ||
+        closedAt > now() + 5000
+      )
+        return 400;
+      if (rev > current) {
+        // A keepalive can overtake the normal update that enabled the option.
+        if (!deferredClose || rev >= deferredClose.revision)
+          deferredClose = { id: pair.id, revision: rev, at: closedAt };
+      } else if (rev === current) {
+        const state = Payroll.pauseOnClose(active.state, closedAt);
+        if (state !== active.state) {
+          const next = { ...active, state };
+          sessionOnly = (await commit(next)) === false;
+          active = next;
+        }
+      }
+      return sessionOnly ? 202 : 204;
     }
     if (payload?.version !== 1 || !regions.includes(payload.region) || !Payroll.valid(payload.state))
       return 400;
@@ -80,6 +113,16 @@ function createBridge(saved, commit, { allowedOrigins = origins, now = Date.now 
       region: payload.region,
       state: payload.state,
     };
+    if (deferredClose && (newPair || deferredClose.revision <= rev)) {
+      if (
+        !newPair &&
+        deferredClose.id === pair.id &&
+        deferredClose.revision === rev &&
+        deferredClose.at >= now() - 120000
+      )
+        next.state = Payroll.pauseOnClose(next.state, deferredClose.at);
+      deferredClose = null;
+    }
     sessionOnly = (await commit(next)) === false;
     active = next;
     if (pending === pair) pending = null;
@@ -109,7 +152,8 @@ function createBridge(saved, commit, { allowedOrigins = origins, now = Date.now 
         script ? "const desktopSites = " + JSON.stringify([...allowedOrigins, "null"]) + ";\n" + file : file,
       );
     }
-    if (req.url !== "/sync") return finish(404);
+    const closing = req.url === "/pause-on-close";
+    if (req.url !== "/sync" && !closing) return finish(404);
     const origin = req.headers.origin;
     const relayed = origin === "http://" + host;
     const source = relayed ? req.headers["x-arcade-origin"] : origin;
@@ -123,14 +167,20 @@ function createBridge(saved, commit, { allowedOrigins = origins, now = Date.now 
       return finish(204);
     }
     if (req.method !== "POST") return finish(405);
-    if (req.headers["content-type"] !== "application/json") return finish(415);
-    if (Number(req.headers["content-length"]) > maxBody) return finish(413);
+    if (
+      closing
+        ? req.headers["content-type"]?.split(";")[0] !== "text/plain"
+        : req.headers["content-type"] !== "application/json"
+    )
+      return finish(415);
+    const limit = closing ? 4096 : maxBody;
+    if (Number(req.headers["content-length"]) > limit) return finish(413);
     try {
       const chunks = [];
       let size = 0;
       for await (const chunk of req) {
         size += chunk.length;
-        if (size > maxBody) return finish(413);
+        if (size > limit) return finish(413);
         chunks.push(chunk);
       }
       let packet;
@@ -139,7 +189,10 @@ function createBridge(saved, commit, { allowedOrigins = origins, now = Date.now 
       } catch {
         return finish(400);
       }
-      finish(await ordered(() => accept(packet, source)));
+      if (closing && !Number.isSafeInteger(packet?.at)) return finish(400);
+      finish(
+        await ordered(() => (closing ? accept(packet.packet, source, packet.at) : accept(packet, source))),
+      );
     } catch (error) {
       if (!res.headersSent && !res.destroyed) finish(error.code === "VAULT_LOCKED" ? 423 : 500);
     }
@@ -172,7 +225,7 @@ function createBridge(saved, commit, { allowedOrigins = origins, now = Date.now 
     forget: () =>
       ordered(async () => {
         await commit(null);
-        active = pending = null;
+        active = pending = deferredClose = null;
         sessionOnly = false;
       }),
     restore: (read) =>

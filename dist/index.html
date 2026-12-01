@@ -10,11 +10,11 @@
   <title>出糧街機 · 打工人出糧台</title>
   <link rel="icon" href="assets/coin.png" type="image/png">
   <link rel="stylesheet" href="style.css?v=1e3a06820a">
-  <script defer src="pay-rates.js?v=e018130d69"></script>
+  <script defer src="pay-rates.js?v=eb6bf8d4a8"></script>
   <script defer src="roster.js?v=e7209e8a77"></script>
-  <script defer src="payroll.js?v=1af6e6e793"></script>
+  <script defer src="payroll.js?v=cbf80f766c"></script>
   <script defer src="icons.js?v=bc249b56df"></script>
-  <script defer src="locales.js?v=c5b1e0a34f"></script>
+  <script defer src="locales.js?v=d066b6a639"></script>
   <script defer src="life-copy.js?v=0e5734c555"></script>
   <script defer src="destinations.js?v=bf5140ee72"></script>
   <script defer src="leave.js?v=b2d9e3d3c0"></script>
@@ -25,8 +25,9 @@
   <script defer src="rewards.js?v=255b67fbda"></script>
   <script defer src="treats.js?v=c007c2812f"></script>
   <script defer src="collection.js?v=0c96900824"></script>
-  <script defer src="desktop-link.js?v=4cb7e156ab"></script>
-  <script defer src="app.js?v=934308601a"></script>
+  <script defer src="desktop-link.js?v=ab6abec1b5"></script>
+  <script defer src="shift-tabs.js?v=3d7e764a4c"></script>
+  <script defer src="app.js?v=fcd0acd026"></script>
 </head>
 <body>
   <header class="topbar">
@@ -301,6 +302,7 @@
           <div><label for="hours">每日工時</label><div class="field-wrap"><input type="number" inputmode="decimal" id="hours" min="0.25" max="24" step="0.25" required><span>小時</span></div></div>
         </div>
         <label class="check-row" id="manual-stop-field"><input type="checkbox" id="auto-stop"><span>計滿每日工時就自動收工</span></label>
+        <label class="check-row" id="manual-close-field"><input type="checkbox" id="pause-on-close"><span>關閉最後一個出糧台分頁時，暫停手動計薪</span></label>
         <dl class="settings-estimate"><div><dt>折算時薪</dt><dd id="rate-preview">—</dd></div>
           <div><dt id="preview-month-label">按打卡設定預計月入</dt><dd id="pay-month-preview">—</dd></div></dl>
       </div>

@@ -3,8 +3,8 @@ const { randomUUID } = require("node:crypto");
 const Payroll = require("../dist/payroll.js");
 
 function publicSettings(value) {
-  const { size, passThrough, bounds, port } = value;
-  return { size, passThrough, bounds, port };
+  const { size, passThrough, bounds, port, edgeHide, dock, showPay } = value;
+  return { size, passThrough, bounds, port, edgeHide, dock, showPay };
 }
 
 function validSnapshot(value) {

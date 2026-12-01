@@ -24,9 +24,15 @@ const DesktopPetLink = (() => {
     return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt"]);
   }
   async function seal(link, region, state, sessionKey) {
+    return encrypt(link, { version: 1, region, state, sessionKey });
+  }
+  function closeTicket(link, region, revision) {
+    return encrypt(link, { version: 1, action: "pause-on-close", region, revision });
+  }
+  async function encrypt(link, payload) {
     const key = await importKey(link.key);
     const iv = crypto.getRandomValues(new Uint8Array(12));
-    const bytes = new TextEncoder().encode(JSON.stringify({ version: 1, region, state, sessionKey }));
+    const bytes = new TextEncoder().encode(JSON.stringify(payload));
     const cipher = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, bytes);
     return { id: link.id, iv: base64(iv), data: base64(new Uint8Array(cipher)) };
   }
@@ -138,6 +144,63 @@ const DesktopPetLink = (() => {
       lastStatus = "",
       busy = false,
       queued = false;
+    const closeKey = storageKey + ".close." + region.code;
+    let prepared;
+    let hub, peer, watched, sharedWith;
+    function detach() {
+      if (peer) {
+        peer.postMessage({ kind: "arcade-pet-detach" });
+        peer.close();
+        peer = null;
+      }
+      if (hub) {
+        hub.postMessage({ kind: "leave" });
+        hub.close();
+        hub = null;
+      }
+      watched = sharedWith = null;
+    }
+    function watch() {
+      if (watched === link?.id) return;
+      detach();
+      if (!link || location.protocol === "file:" || !window.SharedWorker) return;
+      try {
+        hub = new SharedWorker("desktop-relay-worker.js").port;
+        watched = link.id;
+        hub.onmessage = (event) => {
+          const port = event.ports[0];
+          if (!port || event.data?.id !== link?.id) {
+            port?.close();
+            return;
+          }
+          if (peer) {
+            peer.postMessage({ kind: "arcade-pet-detach" });
+            peer.close();
+          }
+          peer = port;
+          port.onmessage = ({ data }) => {
+            if (peer !== port) return;
+            if (data?.kind === "arcade-pet-result" && data.request === inflight?.request)
+              inflight.finish(data.code);
+            if (data?.kind === "arcade-pet-disconnected") {
+              port.close();
+              peer = null;
+            }
+          };
+          if (!sent && !relay) void flush(true);
+        };
+        hub.postMessage({ kind: "watch", id: watched });
+      } catch {
+        detach();
+      }
+    }
+    function shareRelay(instance) {
+      if (!hub || !relay || !instance || sharedWith === instance) return;
+      const channel = new MessageChannel();
+      relay.postMessage({ kind: "arcade-pet-share" }, origin(), [channel.port1]);
+      hub.postMessage({ kind: "host", id: link.id }, [channel.port2]);
+      sharedWith = instance;
+    }
     const origin = () => "http://127.0.0.1:" + link.port;
     function marker() {
       try {
@@ -188,6 +251,7 @@ const DesktopPetLink = (() => {
       }
       if (version !== readVersion || consent) return;
       link = saved?.region === region.code ? saved : null;
+      watch();
       refresh();
       void flush();
     }
@@ -234,21 +298,79 @@ const DesktopPetLink = (() => {
             resolve(code);
           },
         };
-        relay.postMessage({ kind: "arcade-pet-sync", packet, request }, origin());
+        const message = { kind: "arcade-pet-sync", packet, request };
+        if (relay && !relay.closed) relay.postMessage(message, origin());
+        else peer.postMessage(message);
       });
     }
-    async function send(packet) {
-      if (relay && !relay.closed) return sendViaRelay(packet);
+    async function send(packet, keepalive = false) {
+      if ((relay && !relay.closed) || peer) return sendViaRelay(packet);
       const response = await fetch(origin() + "/sync", {
         method: "POST",
         mode: "cors",
         credentials: "omit",
         redirect: "error",
+        keepalive,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(packet),
         signal: AbortSignal.timeout(4500),
       });
       return response.status;
+    }
+    // Prepare the single-revision permission while the page is alive. Page teardown cannot await WebCrypto.
+    async function prepareClose(current, state) {
+      if (!state.pay.pauseOnClose || state.rosterClock || state.status !== "running") return;
+      const revision = state.deskRevision ?? 0;
+      const packet = await closeTicket(current, region.code, revision);
+      if (link !== current) return;
+      prepared = { id: current.id, port: current.port, revision, packet };
+      try {
+        localStorage.setItem(closeKey, JSON.stringify(prepared));
+      } catch {}
+    }
+    function closing(state, at, paused) {
+      const revision = state.deskRevision ?? 0;
+      let saved = prepared;
+      try {
+        const shared = JSON.parse(localStorage.getItem(closeKey));
+        if (shared?.revision === revision) saved = shared;
+      } catch {}
+      const activeId =
+        link?.id ||
+        (() => {
+          try {
+            return JSON.parse(marker())?.id;
+          } catch {
+            return null;
+          }
+        })();
+      if (
+        !saved ||
+        saved.id !== activeId ||
+        saved.revision !== revision ||
+        !Number.isInteger(saved.port) ||
+        saved.port < 1024 ||
+        saved.port > 65535
+      ) {
+        if (link)
+          void seal(link, region.code, paused)
+            .then((packet) => send(packet, true))
+            .catch(() => {});
+        return;
+      }
+      const local = "http://127.0.0.1:" + saved.port,
+        body = { packet: saved.packet, at };
+      if (relay && !relay.closed) relay.postMessage({ kind: "arcade-pet-close", ...body }, local);
+      if (peer) peer.postMessage({ kind: "arcade-pet-close", ...body });
+      void fetch(local + "/pause-on-close", {
+        method: "POST",
+        mode: "cors",
+        credentials: "omit",
+        redirect: "error",
+        headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify(body),
+        keepalive: true,
+      }).catch(() => {});
     }
     async function flush(force = false) {
       if (!link) return;
@@ -262,6 +384,7 @@ const DesktopPetLink = (() => {
       if (!force && signature === sent) return;
       busy = true;
       try {
+        await prepareClose(current, state);
         const packet = enrollment
           ? await seal(enrollment, region.code, state, current.key)
           : await seal(current, region.code, state);
@@ -321,6 +444,7 @@ const DesktopPetLink = (() => {
         invite = null;
         consent = true;
         relay = null;
+        watch();
         sent = "";
       }
       if (link) {
@@ -332,6 +456,7 @@ const DesktopPetLink = (() => {
       const params = new URLSearchParams({ site: location.origin, lang: region.code });
       sent = "";
       message(ui.waiting);
+      sharedWith = null;
       relay = window.open(origin() + "/link#" + params, "payroll-cat-" + link.id, "popup,width=380,height=230");
       if (!relay) message(ui.popup);
     });
@@ -347,6 +472,7 @@ const DesktopPetLink = (() => {
         const first =
           relay !== event.source || !sent || (lastStatus !== ui.saved && lastStatus !== ui.temporary);
         relay = event.source;
+        shareRelay(event.data.instance);
         if (first) void flush(true);
       } else if (
         event.source === relay &&
@@ -361,6 +487,11 @@ const DesktopPetLink = (() => {
       ++readVersion;
       if (relay && !relay.closed) relay.close();
       link = invite = enrollment = relay = null;
+      detach();
+      prepared = null;
+      try {
+        localStorage.removeItem(closeKey);
+      } catch {}
       sent = "";
       consent = false;
       try {
@@ -375,6 +506,7 @@ const DesktopPetLink = (() => {
     window.addEventListener("storage", (event) => {
       if (event.key !== storageKey && event.key !== null) return;
       link = enrollment = null;
+      detach();
       relay = null;
       sent = "";
       consent = false;
@@ -383,6 +515,7 @@ const DesktopPetLink = (() => {
       void restoreLink();
     });
     window.addEventListener("hashchange", fromHash);
+    window.addEventListener("pageshow", watch);
     codeField.addEventListener("input", refresh);
     $("desktop-pet").addEventListener("click", open);
     fromHash();
@@ -393,11 +526,13 @@ const DesktopPetLink = (() => {
       if (!sent || (link && sent !== link.id + "/" + (ledger().deskRevision ?? 0))) void flush();
     }, 15000);
     return {
+      closing,
+      detach,
       changed() {
         void flush();
       },
     };
   }
-  return { mount, parse, seal, newSessionKey };
+  return { mount, parse, seal, closeTicket, newSessionKey };
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = DesktopPetLink;

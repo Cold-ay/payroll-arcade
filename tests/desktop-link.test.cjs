@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createBridge, website } = require("../desktop/bridge.cjs");
-const { parse, seal, newSessionKey } = require("../dist/desktop-link.js");
+const { parse, seal, closeTicket, newSessionKey } = require("../dist/desktop-link.js");
 const Payroll = require("../dist/payroll.js");
 const Roster = require("../dist/roster.js");
 
@@ -72,6 +72,65 @@ test("regional roster, partial leave and midnight accrue identically after the b
   const next = +new Date(2026, 11, 1, 1);
   assert.deepEqual(Payroll.snapshot(f.data.state, next), Payroll.snapshot(state, next));
   assert.equal(Payroll.snapshot(f.data.state, next).earned, 180);
+});
+test("an opted-in close pauses the exact millisecond once, including when it overtakes a settings change", async (t) => {
+  const f = await fixture(t),
+    at = Date.now(),
+    local = "http://127.0.0.1:" + f.port;
+  const initial = Payroll.create(
+    at - 30000,
+    { basis: "hourly", salary: 72, days: 20, hours: 6, autoStop: true },
+    false,
+  );
+  await f.enroll("en-US", initial);
+  const next = { ...initial, pay: { ...initial.pay, pauseOnClose: true }, deskRevision: 1 };
+  const ticket = await closeTicket(f.link, "en-US", 1);
+  async function close(packet, time = at, source = website, relay = false) {
+    const res = await fetch(local + "/pause-on-close", {
+      method: "POST",
+      headers: {
+        "Content-Type": "text/plain;charset=UTF-8",
+        Origin: relay ? local : source,
+        ...(relay ? { "X-Arcade-Origin": source } : {}),
+      },
+      body: JSON.stringify({ packet, at: time }),
+    });
+    return res.status;
+  }
+  assert.equal(await close(ticket, at, "https://example.org"), 403);
+  assert.equal(await close(ticket, at - 180000), 400);
+  assert.equal(await close(await seal(f.link, "en-US", next)), 403);
+  assert.equal(await close(ticket, at, website, true), 204);
+  assert.equal(f.data.state.status, "running");
+  assert.equal(await f.post(await seal(f.link, "en-US", next)), 204);
+  const expected = Payroll.pauseOnClose(next, at);
+  assert.deepEqual(f.data.state, expected);
+  assert.equal(expected.earned, 0.6);
+  assert.equal(await close(ticket), 204);
+  const resumed = { ...Payroll.changeStatus(expected, at + 500, "running"), deskRevision: 3 };
+  await f.post(await seal(f.link, "en-US", resumed));
+  assert.equal(await close(ticket), 204);
+  assert.deepEqual(f.data.state, resumed);
+  assert.equal(await close(await closeTicket(f.link, "zh-TW", 3)), 403);
+});
+test("last-page pause preserves opt-out shifts, scheduled shifts, finished shifts and daily caps", () => {
+  const at = Date.now(),
+    base = Payroll.create(at - 3600000);
+  assert.equal(Payroll.pauseOnClose(base, at), base);
+  const opted = { ...base, pay: { ...base.pay, pauseOnClose: true } };
+  const auto = Payroll.applyRoster(opted, at, Roster.defaults(opted.pay), true);
+  assert.equal(Payroll.pauseOnClose(auto, at), auto);
+  const finished = Payroll.changeStatus(opted, at, "finished");
+  assert.equal(Payroll.pauseOnClose(finished, at), finished);
+  const daily = Payroll.create(
+    at - 7200000,
+    { basis: "daily", salary: 80, days: 20, hours: 1, autoStop: false, pauseOnClose: true },
+    false,
+  );
+  const capped = Payroll.pauseOnClose(daily, at);
+  assert.equal(capped.status, "finished");
+  assert.equal(capped.earned, 80);
+  assert.equal(Payroll.validPay({ ...base.pay, pauseOnClose: "yes" }), false);
 });
 test("refuses unrelated sites, tampered messages, old pairings and unsolicited region switches", async (t) => {
   const f = await fixture(t),

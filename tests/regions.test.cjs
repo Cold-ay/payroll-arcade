@@ -52,7 +52,7 @@ function visit(url, storage) {
     ArcadeLocale: { get: locales.get, apply() {} },
     localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
     matchMedia: () => new EventTarget(), Pixels: { draw() {} },
-    DesktopPetLink: { mount: () => ({ changed() {} }) },
+    DesktopPetLink: { mount: () => ({ changed() {}, detach() {} }) }, mountShiftTabs() {},
     requestAnimationFrame() {}, cancelAnimationFrame() {}, clearInterval() {},
     mountPinnedCompanion: read => { readers.pet = read; return { prime() {}, inline() {} }; },
     mountLeavePlanner: () => () => {},

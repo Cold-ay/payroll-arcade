@@ -298,6 +298,7 @@
     payForm.elements.basis.value = draftBasis;
     payForm.elements.employment.value = PayRates.employment(pay);
     $("salary").value = pay.salary; $("days").value = pay.days; $("hours").value = pay.hours; $("auto-stop").checked = pay.autoStop;
+    $("pause-on-close").checked = pay.pauseOnClose === true;
     text("settings-copy", t(state.demo ? "而家係試玩模式。填入自己嘅人工，今更收入就會由零開始計。" : "新時薪由儲存嗰刻開始計，之前賺落嘅收入會保留。"));
     text("save-pay", t(state.demo ? "儲存並開工" : "儲存設定"));
     refreshPreview();
@@ -305,7 +306,8 @@
   }
   function readForm() {
     return { employment: payForm.elements.employment.value, basis: payForm.elements.basis.value,
-      salary: $("salary").valueAsNumber, days: $("days").valueAsNumber, hours: $("hours").valueAsNumber, autoStop: $("auto-stop").checked };
+      salary: $("salary").valueAsNumber, days: $("days").valueAsNumber, hours: $("hours").valueAsNumber, autoStop: $("auto-stop").checked,
+      pauseOnClose: $("pause-on-close").checked };
   }
   function refreshPreview() {
     const basis = payForm.elements.basis.value, auto = Boolean(state.rosterClock);
@@ -322,6 +324,7 @@
     text("pay-rule", t(auto && option.rosterRule ? option.rosterRule : option.rule));
     $("manual-pay-fields").hidden = auto;
     $("manual-stop-field").hidden = auto || basis === "daily";
+    $("manual-close-field").hidden = auto;
     text("preview-month-label", t(auto ? "按更表預計本月收入" : "按打卡設定預計月入"));
     if (!Payroll.validPay(pay)) {
       text("rate-preview", "—"); text("pay-month-preview", "—"); return;
@@ -419,6 +422,13 @@
   }, motionEnabled, region, destination);
 
   desktopPet = DesktopPetLink.mount(region, () => state);
+  if (!window.name?.startsWith("payroll-arcade-companion-")) {
+    mountShiftTabs(STORE, () => readState() || state, next => {
+      state = next;
+      writeKey(STORE, JSON.stringify(next));
+    }, (previous, at, paused) => desktopPet.closing(previous, at, paused));
+  }
+  window.addEventListener("pagehide", desktopPet.detach);
 
   function applyCompanion() {
     companion = location.hash === "#companion" || location.hash === "#companion-window";

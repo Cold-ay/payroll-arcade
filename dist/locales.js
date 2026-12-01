@@ -103,6 +103,7 @@ const ArcadeLocale = (() => {
     ["日", "天", "Days"],
     ["每日工時", "每日工時", "Hours per day"],
     ["計滿每日工時就自動收工", "達到每日工時後自動下班", "Clock out when daily hours are reached"],
+    ["關閉最後一個出糧台分頁時，暫停手動計薪", "關閉最後一個薪資主頁分頁時，暫停手動計薪", "Pause manual pay when I close the last dashboard tab"],
     ["儲存並開工", "儲存並上班", "Save and clock in"],
     ["今日收工？", "今天要下班了嗎？", "Clock out for today?"],
     ["關閉收工確認", "關閉下班確認", "Close clock-out confirmation"],

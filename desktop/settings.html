@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en-US">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Cat settings</title>
+    <link rel="stylesheet" href="settings.css" />
+    <script defer src="settings.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1 id="heading">Cat settings</h1>
+      <label id="size-label" for="size-range">Cat size</label>
+      <div class="size">
+        <input id="size-range" type="range" min="96" max="360" step="1" aria-labelledby="size-label" /><span
+          ><input id="size-value" type="number" min="96" max="360" step="1" aria-labelledby="size-label" />
+          px</span
+        >
+      </div>
+      <label class="choice"
+        ><input id="edge-hide" type="checkbox" /><span id="hide-label">Tuck into screen edges</span></label
+      >
+      <p id="hint">Tap the paw at the edge to bring your cat back.</p>
+      <label class="choice"
+        ><input id="show-pay" type="checkbox" /><span id="pay-label">Show live earnings</span></label
+      >
+    </main>
+  </body>
+</html>

@@ -17,6 +17,17 @@ const os = require("node:os");
 const { pathToFileURL } = require("node:url");
 const { createBridge, website } = require("./bridge.cjs");
 const { openPreferences } = require("./preferences.cjs");
+const {
+  minSize,
+  maxSize,
+  defaultSize,
+  edges,
+  petSize,
+  sizedBounds,
+  anchoredBounds,
+  tabBounds,
+  dropEdge,
+} = require("./window-layout.cjs");
 
 const smoke = !app.isPackaged && process.argv.includes("--pet-smoke");
 if (smoke) app.setPath("userData", fs.mkdtempSync(path.join(os.tmpdir(), "arcade-pet-test-")));
@@ -24,7 +35,7 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on("second-instance", () => {
-    if (win) win.showInactive();
+    if (win) revealCat();
   });
   app
     .whenReady()
@@ -34,8 +45,7 @@ if (!app.requestSingleInstanceLock()) {
       app.exit(1);
     });
 }
-const isMac = process.platform === "darwin",
-  sizes = { small: 175, medium: 235, large: 300 };
+const isMac = process.platform === "darwin";
 let prefs,
   storage,
   win,
@@ -46,41 +56,137 @@ let prefs,
   lastCursor = null,
   ignoring = true,
   over = false;
-let menu, preferredRegion;
+let menu,
+  preferredRegion,
+  settingsWin,
+  foldTimer,
+  phase = "open";
+const petPage = path.join(__dirname, "pet.html"),
+  settingsPage = path.join(__dirname, "settings.html");
+function view() {
+  return { phase, edge: prefs.dock, showPay: prefs.showPay };
+}
 function profile() {
   return {
     region: storage.pair?.region || preferredRegion,
     state: storage.pair?.state || null,
     needsLink: !storage.pair?.origin,
+    view: view(),
   };
 }
 function save(next) {
   storage.setLayout(next);
   prefs = next;
 }
-function inside(value, min, max) {
-  return Math.max(min, Math.min(value, max));
+function layoutDisplay(bounds) {
+  return bounds ? screen.getDisplayMatching(bounds) : screen.getPrimaryDisplay();
 }
-function fit(bounds, area) {
+function settingsState() {
   return {
-    ...bounds,
-    x: inside(Math.round(bounds.x), area.x, area.x + area.width - bounds.width),
-    y: inside(Math.round(bounds.y), area.y, area.y + area.height - bounds.height),
+    region: profile().region,
+    size: prefs.size,
+    minSize,
+    maxSize,
+    edgeHide: prefs.edgeHide,
+    showPay: prefs.showPay,
   };
 }
-function boundsFor(size, old) {
-  const width = sizes[size] || sizes.medium,
-    height = Math.round(width * 0.91);
-  const area = old ? screen.getDisplayMatching(old).workArea : screen.getPrimaryDisplay().workArea;
-  return fit(
-    {
-      width,
-      height,
-      x: old ? old.x + old.width - width : area.x + area.width - width - 16,
-      y: old ? old.y + old.height - height : area.y + area.height - height - 14,
-    },
-    area,
+function notifySettings() {
+  settingsWin?.webContents.send("settings-state", settingsState());
+}
+function resetHit() {
+  over = false;
+  lastCursor = null;
+  refreshMouse();
+}
+function place(full, display, edge = null, animate = false) {
+  clearTimeout(foldTimer);
+  const area = display.workArea;
+  const bounds = anchoredBounds(full, area, edge);
+  save({ ...prefs, bounds, dock: edge });
+  phase = edge ? (animate ? "tucking" : "tucked") : "open";
+  win.setBounds(phase === "tucked" ? tabBounds(bounds, area, edge) : bounds, false);
+  win.webContents.send("pet-view", view());
+  resetHit();
+  if (phase === "tucking")
+    foldTimer = setTimeout(() => {
+      phase = "tucked";
+      win.setBounds(tabBounds(bounds, area, edge), false);
+      win.webContents.send("pet-view", view());
+      resetHit();
+    }, 240);
+  if (tray) makeMenu();
+}
+function revealCat(primary = false) {
+  const display = primary ? screen.getPrimaryDisplay() : layoutDisplay(prefs.bounds);
+  place(sizedBounds(prefs.size, primary ? null : prefs.bounds, display.workArea), display);
+  win.showInactive();
+}
+function setSize(value) {
+  if (!Number.isInteger(value) || value < minSize || value > maxSize) return;
+  endGesture(true);
+  const old = prefs.dock ? prefs.bounds : win.getBounds(),
+    display = layoutDisplay(old);
+  prefs = { ...prefs, size: value };
+  place(sizedBounds(value, old, display.workArea, prefs.dock), display, prefs.dock);
+  notifySettings();
+}
+function setOption(key, value) {
+  if (key === "size") return setSize(value);
+  if (!["edgeHide", "showPay"].includes(key) || typeof value !== "boolean") return;
+  save({ ...prefs, [key]: value });
+  if (key === "edgeHide" && !value && prefs.dock) revealCat();
+  else win.webContents.send("pet-view", view());
+  notifySettings();
+}
+function localOnly(window) {
+  const wc = window.webContents;
+  wc.setWindowOpenHandler(() => ({ action: "deny" }));
+  wc.on("will-navigate", (e) => e.preventDefault());
+  wc.on("will-attach-webview", (e) => e.preventDefault());
+  wc.session.setPermissionRequestHandler((_wc, _p, reply) => reply(false));
+  wc.session.setPermissionCheckHandler(() => false);
+}
+function fromPage(e, window, file) {
+  return (
+    window &&
+    !window.isDestroyed() &&
+    e.sender === window.webContents &&
+    e.senderFrame === window.webContents.mainFrame &&
+    e.senderFrame?.url === pathToFileURL(file).href
   );
+}
+function openSettings() {
+  if (settingsWin) {
+    settingsWin.show();
+    settingsWin.focus();
+    return;
+  }
+  settingsWin = new BrowserWindow({
+    title: txt("桌寵設定", "貓咪設定", "Cat settings"),
+    width: 352,
+    height: 315,
+    useContentSize: true,
+    show: false,
+    resizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    autoHideMenuBar: true,
+    backgroundColor: "#f8f5ec",
+    webPreferences: {
+      preload: path.join(__dirname, "settings-preload.cjs"),
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      devTools: !app.isPackaged,
+    },
+  });
+  localOnly(settingsWin);
+  settingsWin.once("ready-to-show", () => settingsWin?.show());
+  settingsWin.on("closed", () => {
+    settingsWin = null;
+  });
+  void settingsWin.loadFile(settingsPage).catch(() => settingsWin?.close());
 }
 function ignore(value) {
   if (value !== ignoring) {
@@ -96,7 +202,10 @@ function updatePointer() {
   if (gesture) {
     const dx = pos.x - gesture.cursor.x,
       dy = pos.y - gesture.cursor.y;
-    if (!gesture.dragged && Math.hypot(dx, dy) >= 5) gesture.dragged = true;
+    if (!gesture.dragged && Math.hypot(dx, dy) >= 5) {
+      gesture.dragged = true;
+      win.webContents.send("pet-lift", true);
+    }
     if (gesture.dragged) {
       const target = { x: gesture.frame.x + dx, y: gesture.frame.y + dy };
       const [x, y] = win.getPosition();
@@ -126,10 +235,11 @@ function endGesture(cancel = false) {
   const previous = gesture;
   gesture = null;
   if (previous.dragged) {
-    const b = win.getBounds(),
-      fitted = fit(b, screen.getDisplayMatching(b).workArea);
-    win.setBounds(fitted, false);
-    save({ ...prefs, bounds: fitted });
+    const point = screen.getCursorScreenPoint(),
+      display = screen.getDisplayNearestPoint(point);
+    const edge = !cancel && prefs.edgeHide ? dropEdge(point, display, screen.getAllDisplays()) : null;
+    win.webContents.send("pet-lift", false);
+    place(win.getBounds(), display, edge, Boolean(edge));
   } else if (!cancel) {
     if (previous.part === "badge" && !storage.pair?.origin) void pairInBrowser();
     else win.webContents.send("pet-pat");
@@ -160,10 +270,31 @@ function makeMenu() {
       click: () => clipboard.writeText(bridge.invite(true)),
     },
     { type: "separator" },
-    { label: txt("摸摸貓", "摸摸貓咪", "Pet the cat"), click: () => win.webContents.send("pet-pat") },
+    {
+      id: "reveal",
+      label: txt("叫隻貓出嚟", "讓貓咪回來", "Bring the cat back"),
+      visible: Boolean(prefs.dock),
+      click: () => revealCat(),
+    },
+    {
+      label: txt("摸摸貓", "摸摸貓咪", "Pet the cat"),
+      click: () => {
+        if (prefs.dock) revealCat();
+        win.webContents.send("pet-pat");
+      },
+    },
+    {
+      id: "stretch",
+      label: txt("伸個懶腰", "伸個懶腰", "Stretch"),
+      click: () => {
+        if (prefs.dock) revealCat();
+        win.webContents.send("pet-stretch");
+      },
+    },
     {
       label: txt("滑鼠穿透", "滑鼠穿透", "Click through cat"),
       type: "checkbox",
+      id: "pass-through",
       checked: prefs.passThrough,
       click: (item) => {
         endGesture(true);
@@ -175,27 +306,22 @@ function makeMenu() {
     },
     {
       label: txt("桌寵大小", "貓咪大小", "Cat size"),
-      submenu: Object.keys(sizes).map((size, i) => ({
-        label: [txt("細", "小", "Small"), txt("中", "中", "Medium"), txt("大", "大", "Large")][i],
-        type: "radio",
-        checked: prefs.size === size,
-        click: () => {
-          const bounds = boundsFor(size, win.getBounds());
-          win.setBounds(bounds, false);
-          save({ ...prefs, size, bounds });
-          lastCursor = null;
-        },
-      })),
+      submenu: [
+        ...[104, defaultSize, 175, 235, 300].map((size) => ({
+          id: "size-" + size,
+          label: size + " px",
+          type: "radio",
+          checked: prefs.size === size,
+          click: () => setSize(size),
+        })),
+        { type: "separator" },
+        { label: txt("自訂大小…", "自訂大小…", "Custom size…"), click: openSettings },
+      ],
     },
+    { id: "settings", label: txt("桌寵設定…", "貓咪設定…", "Cat settings…"), click: openSettings },
     {
       label: txt("返到主螢幕角落", "回到主螢幕角落", "Move to primary screen corner"),
-      click: () => {
-        const bounds = boundsFor(prefs.size);
-        win.setBounds(bounds, false);
-        save({ ...prefs, bounds });
-        win.showInactive();
-        lastCursor = null;
-      },
+      click: () => revealCat(true),
     },
     ...(storage.pair || storage.hasSavedPair
       ? [
@@ -216,8 +342,11 @@ async function start() {
   const previous = storage.layout;
   prefs = {
     ...previous,
-    size: Object.hasOwn(sizes, previous.size) ? previous.size : "medium",
+    size: petSize(previous.size),
     passThrough: previous.passThrough === true,
+    edgeHide: previous.edgeHide !== false,
+    showPay: previous.showPay !== false,
+    dock: previous.edgeHide !== false && edges.includes(previous.dock) ? previous.dock : null,
   };
   const locale = app.getLocale().toLowerCase();
   preferredRegion = locale.startsWith("zh") ? (locale.includes("tw") ? "zh-TW" : "zh-HK") : "en-US";
@@ -227,6 +356,7 @@ async function start() {
       const durable = await storage.setPair(pair);
       if (win) win.webContents.send("pet-state", profile());
       if (tray) makeMenu();
+      notifySettings();
       return durable;
     },
     smoke ? { allowedOrigins: [website, "http://127.0.0.1:8000"] } : undefined,
@@ -235,10 +365,18 @@ async function start() {
     Number.isInteger(prefs.port) && prefs.port >= 1024 && prefs.port <= 65535 ? prefs.port : 0,
   );
   const old = prefs.bounds;
-  const bounds = boundsFor(
-    prefs.size,
-    old && ["x", "y", "width", "height"].every((k) => Number.isInteger(old[k])) ? old : null,
-  );
+  const validOld =
+    old &&
+    ["x", "y", "width", "height"].every((k) => Number.isSafeInteger(old[k])) &&
+    old.width > 0 &&
+    old.height > 0
+      ? old
+      : null;
+  const display = layoutDisplay(validOld);
+  const full = sizedBounds(prefs.size, validOld, display.workArea, prefs.dock);
+  prefs.bounds = full;
+  phase = prefs.dock ? "tucked" : "open";
+  const bounds = prefs.dock ? tabBounds(full, display.workArea, prefs.dock) : full;
   if (isMac) app.dock.hide();
   win = new BrowserWindow({
     ...bounds,
@@ -265,15 +403,12 @@ async function start() {
   win.setAlwaysOnTop(true, "floating");
   if (isMac) win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
   win.setIgnoreMouseEvents(true);
-  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  win.webContents.on("will-navigate", (e) => e.preventDefault());
-  win.webContents.on("will-attach-webview", (e) => e.preventDefault());
-  win.webContents.session.setPermissionRequestHandler((_wc, _p, reply) => reply(false));
-  win.webContents.session.setPermissionCheckHandler(() => false);
-  const petPage = path.join(__dirname, "pet.html");
-  const petUrl = pathToFileURL(petPage).href;
-  const trusted = (e) =>
-    e.sender === win.webContents && e.senderFrame === win.webContents.mainFrame && e.senderFrame.url === petUrl;
+  localOnly(win);
+  const trusted = (e) => fromPage(e, win, petPage);
+  ipcMain.handle("settings-read", (e) => (fromPage(e, settingsWin, settingsPage) ? settingsState() : null));
+  ipcMain.on("settings-change", (e, key, value) => {
+    if (fromPage(e, settingsWin, settingsPage)) setOption(key, value);
+  });
   ipcMain.handle("pet-initial", (e) => {
     if (!trusted(e)) return null;
     // Persist a new port only once the cat renderer has loaded and requested its paycheck.
@@ -284,12 +419,13 @@ async function start() {
     ipcMain.on(name, (e, arg) => {
       if (trusted(e)) fn(arg);
     });
-  handle("pet-hit", (flag) => {
-    over = flag === true;
+  handle("pet-hit", (result) => {
+    if (!lastCursor || result?.x !== lastCursor.x || result?.y !== lastCursor.y) return;
+    over = result.over === true;
     refreshMouse();
   });
   handle("pet-down", (part) => {
-    if (!prefs.passThrough && !gesture) {
+    if (!prefs.passThrough && !gesture && phase === "open") {
       gesture = { cursor: screen.getCursorScreenPoint(), frame: win.getBounds(), part, dragged: false };
       refreshMouse();
     }
@@ -297,6 +433,9 @@ async function start() {
   handle("pet-up", () => endGesture());
   handle("pet-cancel", () => endGesture(true));
   handle("pet-menu", () => menu.popup({ window: win }));
+  handle("pet-reveal", () => {
+    if (phase === "tucked" && !prefs.passThrough) revealCat();
+  });
   const icon = nativeImage
     .createFromPath(path.join(__dirname, "tray.png"))
     .resize({ width: isMac ? 18 : 24, height: isMac ? 18 : 24 });
@@ -307,8 +446,10 @@ async function start() {
   win.once("ready-to-show", () => win.showInactive());
   await win.loadFile(petPage);
   const realign = () => {
-    win.setBounds(boundsFor(prefs.size, win.getBounds()), false);
-    lastCursor = null;
+    if (gesture) endGesture(true);
+    const old = prefs.dock ? prefs.bounds : win.getBounds(),
+      display = layoutDisplay(old);
+    place(sizedBounds(prefs.size, old, display.workArea, prefs.dock), display, prefs.dock);
   };
   screen.on("display-removed", realign);
   screen.on("display-metrics-changed", realign);
@@ -327,9 +468,19 @@ async function start() {
   powerMonitor.on("unlock-screen", onWake);
   poll = setInterval(updatePointer, 32);
   if (smoke)
-    await require("./smoke.cjs")({ app, win, bridge, screen, profile, menu, mouseIgnored: () => ignoring });
+    await require("./smoke.cjs")({
+      app,
+      win,
+      bridge,
+      screen,
+      profile,
+      getMenu: () => menu,
+      mouseIgnored: () => ignoring,
+      currentGesture: () => gesture,
+    });
 }
 app.on("will-quit", () => {
   clearInterval(poll);
+  clearTimeout(foldTimer);
   bridge?.close();
 });

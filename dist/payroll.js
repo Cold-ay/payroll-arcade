@@ -112,6 +112,11 @@ const Payroll = (() => {
     return { ...state, roster: plan, rosterClock, status: "paused", started: null };
   }
 
+  function pauseOnClose(state, at) {
+    if (state.pay.pauseOnClose !== true || state.rosterClock || state.status !== "running") return state;
+    return { ...changeStatus(state, at, "paused"), deskRevision: (state.deskRevision ?? 0) + 1 };
+  }
+
   function changePay(state, now, pay) {
     if (!validPay(pay)) throw new RangeError("Invalid pay settings");
     if (state.demo) {
@@ -124,6 +129,6 @@ const Payroll = (() => {
     return settleIfDue(updated, now);
   }
 
-  return { HOUR, valid, validPay, perHour, shiftOutlook, leaveSchedule, leaveEstimate, applyRoster, create, snapshot, settleIfDue, changeStatus, changePay };
+  return { HOUR, valid, validPay, perHour, shiftOutlook, leaveSchedule, leaveEstimate, applyRoster, create, snapshot, settleIfDue, changeStatus, changePay, pauseOnClose };
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = Payroll;

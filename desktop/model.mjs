@@ -95,6 +95,8 @@ export function keyboardCat(canvas) {
   oval(body, 0, 0.85, 0, 0.81, 0.77, 0.63, fur);
   oval(body, 0, 0.78, 0.35, 0.54, 0.56, 0.33, cream);
   const head = group(body, 0, 1.64, 0.03);
+  const feet = [],
+    ears = [];
   oval(head, 0, 0, 0, 0.96, 0.72, 0.68, fur);
   for (const side of [-1, 1]) {
     oval(head, side * 0.68, -0.12, 0.12, 0.34, 0.29, 0.37, fur);
@@ -103,6 +105,7 @@ export function keyboardCat(canvas) {
       cheek.rotation.z = side * (0.28 - j * 0.4);
     }
     const ear = group(head, side * 0.62, 0.46, 0.01);
+    ears.push(ear);
     ear.rotation.z = -side * 0.2;
     const shape = new T.Shape();
     shape.moveTo(-0.31, 0);
@@ -144,6 +147,7 @@ export function keyboardCat(canvas) {
         0x604736,
       );
     const foot = oval(body, side * 0.58, 0.31, 0.28, 0.26, 0.23, 0.31, cream);
+    feet.push(foot);
     foot.rotation.z = -side * 0.18;
   }
   for (const i of [-1, 0, 1]) {
@@ -258,23 +262,25 @@ export function keyboardCat(canvas) {
   heart.visible = false;
   const ray = new T.Raycaster(),
     pointer = new T.Vector2();
-  let rect;
   function resize() {
-    rect = canvas.getBoundingClientRect();
-    const halfY = 1.53;
+    const width = canvas.clientWidth,
+      height = canvas.clientHeight;
+    if (!width || !height) return;
+    const halfY = 1.62;
     camera.top = halfY;
     camera.bottom = -halfY;
-    camera.right = (halfY * rect.width) / rect.height;
+    camera.right = (halfY * width) / height;
     camera.left = -camera.right;
     camera.updateProjectionMatrix();
-    if (renderer) renderer.setSize(rect.width, rect.height, false);
+    if (renderer) renderer.setSize(width, height, false);
     else {
-      canvas.width = Math.max(1, Math.round(rect.width));
-      canvas.height = Math.max(1, Math.round(rect.height));
+      canvas.width = width;
+      canvas.height = height;
     }
   }
   function hit(x, y) {
-    if (!rect || x < rect.left || y < rect.top || x >= rect.right || y >= rect.bottom) return false;
+    const rect = canvas.getBoundingClientRect();
+    if (x < rect.left || y < rect.top || x >= rect.right || y >= rect.bottom) return false;
     pointer.set(((x - rect.left) / rect.width) * 2 - 1, 1 - ((y - rect.top) / rect.height) * 2);
     ray.setFromCamera(pointer, camera);
     return ray.intersectObjects(meshes, false).some((item) => item.object.visible);
@@ -333,26 +339,47 @@ export function keyboardCat(canvas) {
       ctx.fill();
     }
   }
-  function paint(seconds, working, pat) {
+  function paint(seconds, working, pat, lift, landing, stretch) {
     const sway = Math.sin(seconds * (working ? 6 : 2));
-    body.position.y = Math.sin(seconds * 2.4) * 0.016;
+    const swing = Math.sin(seconds * 5);
+    const zoom = 1 / (1 + lift * 0.15 + stretch * 0.035);
+    if (Math.abs(camera.zoom - zoom) > 0.0001) {
+      camera.zoom = zoom;
+      camera.updateProjectionMatrix();
+    }
+    body.position.y = Math.sin(seconds * 2.4) * 0.016 + lift * 0.31 - landing * 0.12;
+    body.rotation.z = lift * (0.09 + swing * 0.13) + stretch * 0.085;
+    body.scale.set(1 - lift * 0.055 + landing * 0.1, 1 + lift * 0.045 - landing * 0.13 + stretch * 0.04, 1);
+    keyboard.position.y = 0.21 - lift * 0.33;
+    keyboard.scale.setScalar(1 - lift * 0.65);
     head.position.y = 1.64 + sway * (working ? 0.012 : 0.024) + pat * 0.055;
     head.rotation.set(
-      pat * -0.18 + 0.023 * Math.sin(seconds * 2.5),
+      pat * -0.18 + 0.023 * Math.sin(seconds * 2.5) - stretch * 0.25 - lift * 0.06,
       0.06 * Math.sin(seconds * 0.98) + pat * 0.23,
       pat * 0.2 + 0.025 * Math.sin(seconds * 1.4),
     );
-    tail.rotation.x = Math.sin(seconds * 2) * 0.14;
-    tail.rotation.z = Math.sin(seconds * (pat ? 7 : 2.1)) * (pat ? 0.25 : 0.13);
+    tail.rotation.x = Math.sin(seconds * 2) * 0.14 + stretch * 0.45;
+    tail.rotation.z = Math.sin(seconds * (pat ? 7 : 2.1)) * (pat ? 0.25 : 0.13) - lift * (0.48 + swing * 0.15);
     arms.forEach((arm, i) => {
-      const tap = working ? (1 + Math.sin(seconds * 10 + i * Math.PI)) * 0.5 : 0.18;
-      arm.rotation.x = -0.14 + tap * 0.55 - pat * 0.4;
-      arm.position.y = 1.02 - tap * 0.14 + pat * 0.07;
+      const side = i === 0 ? -1 : 1;
+      const tap =
+        (working ? (1 + Math.sin(seconds * 10 + i * Math.PI)) * 0.5 : 0.18) * (1 - lift) * (1 - stretch);
+      arm.rotation.x = -0.14 + tap * 0.55 - pat * 0.4 + lift * 0.72 - stretch * 0.9;
+      arm.rotation.z = side * (0.12 + stretch * 1.88 + lift * (0.21 + swing * 0.1));
+      arm.position.set(
+        side * (0.54 + stretch * 0.3),
+        1.02 - tap * 0.14 + pat * 0.07 - lift * 0.08 + stretch * 0.32,
+        0.36 + stretch * 0.26,
+      );
+      arm.scale.y = 1 + 0.38 * stretch;
+      feet[i].position.y = 0.31 - lift * (0.23 + side * swing * 0.065);
+      feet[i].rotation.z = -side * 0.18 + lift * (swing * 0.23 - side * 0.1);
+      ears[i].rotation.z = -side * (0.2 + lift * 0.28 + stretch * 0.12);
     });
     for (const [i, key] of keys.entries())
       key.position.y =
         0.16 -
-        (working && (i === 12 || i === 15)
+        (working && lift < 0.1 && stretch < 0.1 && (i === 12 || i === 15)
           ? Math.max(0, Math.sin(seconds * 10 + (i === 12 ? 0 : Math.PI))) * 0.046
           : 0);
     heart.visible = pat > 0.02;

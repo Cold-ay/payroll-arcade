@@ -9,7 +9,8 @@ const PayRates = (() => {
       ["full-time", "part-time"].includes(employment(pay)) &&
       Number.isFinite(pay.salary) && pay.salary >= .01 && pay.salary <= 99999999.99 &&
       Number.isInteger(pay.days) && pay.days >= 1 && pay.days <= 31 &&
-      Number.isFinite(pay.hours) && pay.hours >= .25 && pay.hours <= 24 && typeof pay.autoStop === "boolean");
+      Number.isFinite(pay.hours) && pay.hours >= .25 && pay.hours <= 24 && typeof pay.autoStop === "boolean" &&
+      (pay.pauseOnClose === undefined || typeof pay.pauseOnClose === "boolean"));
   }
   function hourly(pay, days = pay.days, hours = pay.hours) {
     switch (basis(pay)) {

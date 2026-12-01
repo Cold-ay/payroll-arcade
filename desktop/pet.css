@@ -12,6 +12,10 @@ body {
 }
 body {
   font-family: system-ui, sans-serif;
+}
+#actor {
+  position: absolute;
+  inset: 0;
   display: flex;
   justify-content: center;
   align-items: flex-end;
@@ -73,4 +77,133 @@ body {
 }
 #bubble[data-long="true"] #shift {
   display: none;
+}
+body[data-pay="off"] #bubble {
+  display: none;
+}
+body[data-lift="true"] {
+  cursor: grabbing;
+}
+body[data-edge="left"] {
+  --slide-x: -110%;
+  --slide-y: 0%;
+}
+body[data-edge="right"] {
+  --slide-x: 110%;
+  --slide-y: 0%;
+}
+body[data-edge="top"] {
+  --slide-x: 0%;
+  --slide-y: -110%;
+}
+body[data-edge="bottom"] {
+  --slide-x: 0%;
+  --slide-y: 110%;
+}
+body[data-phase="tucking"] #actor {
+  transform: translate(var(--slide-x), var(--slide-y)) scale(0.78);
+  opacity: 0;
+  transition:
+    transform 0.22s ease-in,
+    opacity 0.22s ease-in;
+}
+body[data-phase="tucked"] #actor {
+  visibility: hidden;
+}
+body.emerging #actor {
+  animation: emerge 0.26s ease-out;
+}
+@keyframes emerge {
+  from {
+    opacity: 0.15;
+    transform: translate(var(--slide-x), var(--slide-y)) scale(0.78);
+  }
+}
+#paw {
+  display: none;
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 1px solid #915831;
+  border-radius: 45%;
+  background: radial-gradient(ellipse at 40% 35%, #ffdc9e 20%, #edab67 64%, #cb814b 100%);
+  cursor: pointer;
+  touch-action: none;
+}
+body[data-phase="tucked"] #paw {
+  display: grid;
+  place-items: center;
+}
+body[data-edge="left"] #paw {
+  border-radius: 0 55% 55% 0;
+}
+body[data-edge="right"] #paw {
+  border-radius: 55% 0 0 55%;
+}
+body[data-edge="top"] #paw {
+  border-radius: 0 0 55% 55%;
+}
+body[data-edge="bottom"] #paw {
+  border-radius: 55% 55% 0 0;
+}
+.beans {
+  position: relative;
+  display: block;
+  width: 21px;
+  height: 20px;
+  transform: rotate(-12deg);
+}
+.beans i,
+.beans b {
+  position: absolute;
+  background: #b9645e;
+  border-radius: 60%;
+  box-shadow: inset 0 1px 1px #fac1a6;
+}
+.beans i {
+  width: 5px;
+  height: 7px;
+  top: 1px;
+}
+.beans i:nth-child(1) {
+  left: 0;
+  top: 5px;
+  transform: rotate(-24deg);
+}
+.beans i:nth-child(2) {
+  left: 5px;
+}
+.beans i:nth-child(3) {
+  left: 11px;
+}
+.beans i:nth-child(4) {
+  right: 0;
+  top: 5px;
+  transform: rotate(24deg);
+}
+.beans b {
+  width: 13px;
+  height: 10px;
+  top: 9px;
+  left: 4px;
+}
+@media (max-width: 160px) {
+  #bubble {
+    gap: 0.16em;
+    padding: 0.24em 0.38em;
+    font-size: clamp(8px, 6.2vw, 10px);
+  }
+  #bubble[data-status]:not([data-status="unpaired"]) #shift {
+    display: none;
+  }
+  #bubble[data-long="true"] {
+    font-size: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body[data-phase="tucking"] #actor,
+  body.emerging #actor {
+    transition: none;
+    animation: none;
+  }
 }

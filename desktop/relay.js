@@ -21,28 +21,34 @@
     );
     return;
   }
+  const clients = new Set(),
+    instance = crypto.randomUUID();
+  let host;
   function ready() {
     if (parent.closed) {
-      window.close();
+      if (!clients.size) window.close();
       return;
     }
-    parent.postMessage({ kind: "arcade-pet-ready" }, site === "null" ? "*" : site);
+    parent.postMessage({ kind: "arcade-pet-ready", instance }, site === "null" ? "*" : site);
   }
-  window.addEventListener("message", async (event) => {
-    if (event.source !== parent || event.origin !== site || event.data?.kind !== "arcade-pet-sync") return;
-    const { packet, request } = event.data;
+  async function receive(data, respond) {
+    const closing = data?.kind === "arcade-pet-close";
+    if (!closing && data?.kind !== "arcade-pet-sync") return;
+    const { packet, request } = data;
     let code = 503;
     try {
-      const response = await fetch("/sync", {
+      const response = await fetch(closing ? "/pause-on-close" : "/sync", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-Arcade-Origin": event.origin },
-        body: JSON.stringify(packet),
+        keepalive: closing,
+        headers: { "Content-Type": closing ? "text/plain" : "application/json", "X-Arcade-Origin": site },
+        body: JSON.stringify(closing ? { packet, at: data.at } : packet),
       });
       code = response.status;
     } catch {
       /* The app may have quit. */
     }
-    parent.postMessage({ kind: "arcade-pet-result", request, code }, site === "null" ? "*" : site);
+    if (closing) return;
+    respond({ kind: "arcade-pet-result", request, code });
     status.textContent =
       code === 204 || code === 202
         ? copy(
@@ -51,6 +57,36 @@
             "Connected. Keep this tab open to sync future changes. You can switch back to work.",
           )
         : copy("請喺桌寵選單重新連接。", "請從桌面貓咪選單重新連線。", "Reconnect from the desktop cat menu.");
+  }
+  window.addEventListener("message", (event) => {
+    if (event.source !== parent || event.origin !== site) return;
+    if (event.data?.kind === "arcade-pet-share" && event.ports.length === 1) {
+      host?.close();
+      host = event.ports[0];
+      host.onmessage = ({ ports }) => {
+        const port = ports[0];
+        if (!port) return;
+        clients.add(port);
+        port.onmessage = ({ data }) => {
+          if (data?.kind === "arcade-pet-detach") {
+            clients.delete(port);
+            port.close();
+            return;
+          }
+          void receive(data, (result) => port.postMessage(result));
+        };
+      };
+      return;
+    }
+    void receive(event.data, (result) => parent.postMessage(result, site === "null" ? "*" : site));
+  });
+  window.addEventListener("pagehide", () => {
+    host?.postMessage("closed");
+    for (const peer of clients) {
+      peer.postMessage({ kind: "arcade-pet-disconnected" });
+      peer.close();
+    }
+    clients.clear();
   });
   ready();
   setInterval(ready, 5000);
