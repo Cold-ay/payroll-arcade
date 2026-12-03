@@ -1,0 +1,11 @@
+name = "payroll-arcade"
+pages_build_output_dir = "./dist"
+compatibility_date = "2026-06-01"
+
+[[d1_databases]]
+binding = "ARCADE_BACKUPS"
+database_name = "payroll-arcade-backups"
+database_id = "b01b4bac-8d3e-4a4e-8d22-75e0e69dceb0"
+
+[env.preview]
+d1_databases = []

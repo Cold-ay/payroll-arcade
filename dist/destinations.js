@@ -21,7 +21,7 @@ const Destinations = (() => {
   };
   const query = new URL(location.href).searchParams;
   function read(key) { try { return localStorage.getItem(key); } catch { return null; } }
-  function write(key, value) { try { localStorage.setItem(key, value); } catch { /* The URL also keeps the selection. */ } }
+  function write(key, value) { try { localStorage.setItem(key, value); window.dispatchEvent(new CustomEvent("arcade-save", { detail:key })); } catch { /* The URL also keeps the selection. */ } }
   function choice(parameter, saved, fallback) {
     const supplied = query.get(parameter);
     return codes.includes(supplied) ? supplied : codes.includes(saved) ? saved : fallback;

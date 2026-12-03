@@ -4,6 +4,14 @@
 
 [開出糧台](https://payroll-arcade.pages.dev/) · [直接開陪工模式](https://payroll-arcade.pages.dev/#companion)
 
+## 自選自動雲端備份
+
+預設用本機存檔。喺薪金設定或頁尾開「雲端備份」，將復原碼另存喺密碼管理員，勾選已儲存，再確認開啟。等畫面顯示上次成功備份時間，就可以喺另一部機用復原碼取回紀錄。[開雲端備份](https://payroll-arcade.pages.dev/#backup)
+
+打卡、更表、假期試算、四個地區嘅道具、用餐紀錄同偏好有改動時會自動備份。金額跳動由已存嘅開工時間推算。離線期間或關分頁前未傳完嘅改動，會喺下次連線開站時補傳。最近 20 個版本可供還原，兩部機各有改動時由你揀用邊份。還原後亦可以取回還原前嘅本機紀錄。
+
+瀏覽器用復原碼分別衍生 AES-GCM 加密金鑰同存取憑證，Cloudflare D1 儲存密文同版本資料。持有復原碼嘅人可以讀取或刪除備份，請妥善保管，遺失後無法補發。你可以單獨停用某個瀏覽器，亦可以確認刪除所有雲端版本。桌寵配對資料只留喺原來嘅裝置。
+
 ## 薪金設定
 
 喺工作形式揀全職或兼職，再揀計薪方式同填金額。儲存之前可以睇折算時薪同預計月入。已有嘅打卡紀錄沿用全職月薪。日後改薪制，舊收入照樣留喺歷來累積。[開薪金設定](https://payroll-arcade.pages.dev/#settings)
@@ -75,6 +83,8 @@ npm start
 ## Cloudflare Pages
 
 以 Git 整合連接本 repo。正式分支用 `main`，Framework preset 選 `None`，Build command 留空，Build output directory 填 `dist`。專案根目錄使用預設值。
+
+`wrangler.toml` 將正式版 Pages Function 嘅 `ARCADE_BACKUPS` 綁定至專用 D1。部署到新帳戶時，建立獨立 D1、更新資料庫 ID，並喺該資料庫套用 `migrations/0001_cloud_backups.sql`。預覽部署使用獨立設定。用 Wrangler 做本機端到端測試時，先執行 `wrangler d1 migrations apply ARCADE_BACKUPS --local`，再執行 `wrangler pages dev`。
 
 ## 測試與素材
 

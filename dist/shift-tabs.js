@@ -66,6 +66,7 @@ function mountShiftTabs(store, read, write, closing) {
     } catch {
       /* Only this page's in-memory shift is available. */
     }
+    if (window.arcadeRestoring) return;
     const before = read(),
       at = Date.now(),
       paused = Payroll.pauseOnClose(before, at);

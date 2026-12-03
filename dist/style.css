@@ -650,3 +650,17 @@ body.companion .calendar-panel {display:none}
 .settings-fields .pay-options { margin-bottom:11px; }
 .settings-fields .settings-estimate { margin:12px 0 3px; }
 #save-pay { flex:none; margin-top:10px; }
+
+.backup-dialog { width:min(470px,calc(100% - 24px)); }
+.backup-actions { display:grid; gap:10px; margin:14px 0 4px; }
+.backup-dialog [hidden] { display:none; }
+.backup-dialog .dialog-copy { margin:4px 0 12px; }
+.backup-dialog .text-button { justify-self:start; text-align:start; min-height:30px; }
+.backup-actions > label { font-weight:650; }
+.backup-state { display:grid; gap:4px; padding:12px 15px; background:#232a28; border-inline-start:3px solid #95eab5; border-radius:4px; }
+.backup-state small, #backup-message { color:#c2c6c8; font-size:.85rem; line-height:1.5; }
+#backup-message:empty, .backup-state small:empty { display:none; }
+#backup-message { margin:12px 0 0; }
+.backup-code, #backup-versions { box-sizing:border-box; width:100%; min-height:42px; background:#121416; border:1px solid #62666c; border-radius:6px; color:var(--white); padding:7px 10px; font:inherit; }
+.backup-code { font-family:ui-monospace,monospace; font-size:.88rem; }
+#backup-open { color:#b4ecca; }

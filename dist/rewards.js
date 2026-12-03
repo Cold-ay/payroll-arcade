@@ -185,6 +185,6 @@ const ArcadeRewards = (() => {
     return () => listeners.delete(listener);
   }
 
-  return { wholePoints, itemId, view, load, redeem, use, loadTreats, recordTreat, undoTreat, subscribe };
+  return { openDatabase, validReceipt, wholePoints, itemId, view, load, redeem, use, loadTreats, recordTreat, undoTreat, subscribe };
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = ArcadeRewards;

@@ -56,7 +56,7 @@
     catch { usableStorage = false; return null; }
   }
   function writeKey(key, value) {
-    try { localStorage.setItem(key, value); }
+    try { localStorage.setItem(key, value); window.dispatchEvent(new CustomEvent("arcade-save", { detail:key })); }
     catch {
       usableStorage = false;
       $("privacy").lastElementChild.textContent = t("資料暫存喺呢個分頁");
