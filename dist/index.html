@@ -10,6 +10,7 @@
   <title>出糧街機 · 打工人出糧台</title>
   <link rel="icon" href="assets/coin.png" type="image/png">
   <link rel="stylesheet" href="style.css?v=a163100fbb">
+  <link rel="stylesheet" href="pier.css?v=78e4bdd9fc">
   <script defer src="pay-rates.js?v=eb6bf8d4a8"></script>
   <script defer src="roster.js?v=e7209e8a77"></script>
   <script defer src="payroll.js?v=cbf80f766c"></script>
@@ -24,13 +25,18 @@
   <script defer src="pin.js?v=ce81064caf"></script>
   <script defer src="rewards.js?v=734c6a3ffa"></script>
   <script defer src="treats.js?v=c007c2812f"></script>
-  <script defer src="collection.js?v=0c96900824"></script>
+  <script defer src="collection.js?v=cc0064426f"></script>
   <script defer src="desktop-link.js?v=ab6abec1b5"></script>
   <script defer src="shift-tabs.js?v=9d9de420ec"></script>
-  <script defer src="backup-data.js?v=3bec0dcc8b"></script>
+  <script defer src="backup-data.js?v=016fedbfb4"></script>
   <script defer src="backup-copy.js?v=c1e43d6ad9"></script>
-  <script defer src="app.js?v=f59261193a"></script>
+  <script defer src="pier-settings.js?v=8a6477d9de"></script>
+  <script defer src="pier-art.js?v=420f2cb00b"></script>
+  <script defer src="pier-game.js?v=32f59b723f"></script>
+  <script defer src="pier-link.js?v=00e58081ac"></script>
+  <script defer src="app.js?v=94c807db89"></script>
   <script defer src="cloud-backup.js?v=f38f4de3fa"></script>
+  <script defer src="pier-home.js?v=5c8de2f336"></script>
 </head>
 <body>
   <header class="topbar">
@@ -236,18 +242,31 @@
         <div class="panel-title"><h2 id="effects-title"><canvas data-pixel="gamepad" aria-hidden="true"></canvas>迷因發射器</h2></div>
         <div class="effect-pads">
           <button type="button" class="effect-pad pad-green" id="rain-button"><canvas data-pixel="cash" aria-hidden="true"></canvas><span>落鈔票雨</span></button>
-          <button type="button" class="effect-pad pad-purple" id="fish-button"><canvas data-pixel="fish" aria-hidden="true"></canvas><span>帶薪摸魚</span></button>
+          <button type="button" class="effect-pad pad-purple" id="fish-button" aria-haspopup="dialog" aria-controls="fishing-dialog"><canvas data-pixel="fish" aria-hidden="true"></canvas><span>帶薪摸魚</span></button>
           <button type="button" class="effect-pad pad-orange" id="boss-button"><canvas data-pixel="siren" aria-hidden="true"></canvas><span>老細嚟喇</span></button>
         </div>
       </section>
     </div>
     <footer class="page-foot">
       <span id="privacy"><canvas data-pixel="disk" aria-hidden="true"></canvas><span>資料儲喺呢個瀏覽器</span></span>
+      <a id="privacy-link" class="text-button" href="https://payroll-arcade.pages.dev/privacy" target="_blank" rel="noopener noreferrer">私隱與廣告</a>
       <button type="button" id="backup-open" class="text-button" aria-haspopup="dialog" aria-controls="backup-dialog">雲端備份</button>
       <button type="button" id="profile-note" class="profile-note">試玩月薪 HK$24,000 · 每月 22 日 · 每日 8 小時</button>
     </footer>
     <noscript>開啟 JavaScript 就可以睇到跳動嘅收入。</noscript>
   </main>
+
+  <dialog class="dialog pier-surface" id="fishing-dialog" aria-labelledby="fishing-title">
+    <div class="pier-heading"><h2 id="fishing-title">帶薪摸魚</h2><button type="button" id="fishing-x" class="icon-button" data-close aria-label="收竿返工"><canvas data-pixel="cross" aria-hidden="true"></canvas></button></div>
+    <!-- pier-round -->
+    <canvas class="pier-view" width="384" height="144" data-pier="view" role="img" aria-labelledby="pier-round-title"></canvas>
+    <div class="pier-body">
+      <div class="pier-status" role="status" aria-live="polite"><strong data-pier="title" id="pier-round-title"></strong><span data-pier="note"></span></div>
+      <div class="pier-controls"><button type="button" data-pier="main"></button><button type="button" data-pier="extra" hidden></button><button type="button" data-pier="back"></button></div>
+      <a class="pier-privacy" data-pier="privacy" target="_blank" rel="noopener noreferrer" hidden></a>
+    </div>
+    <!-- /pier-round -->
+  </dialog>
 
   <dialog class="dialog backup-dialog" id="backup-dialog" aria-labelledby="backup-title">
     <div class="dialog-head"><h2 id="backup-title"><canvas data-pixel="disk" aria-hidden="true"></canvas><span data-bcopy="title">雲端備份</span></h2><button class="icon-button" type="button" id="backup-close" data-close aria-label="關閉"><canvas data-pixel="cross" aria-hidden="true"></canvas></button></div>
@@ -381,6 +400,7 @@
         <div class="reaction-visual" data-action="snack" aria-hidden="true"><span class="reaction-sprite"></span><canvas class="reaction-prop"></canvas></div>
         <div class="theater-info"><h3 id="theater-title"></h3><p id="theater-scene"></p><div class="scene-choices" id="scene-choices"></div><button class="text-button" type="button" id="theater-treat"></button></div>
       </section>
+      <div class="pier-toy" id="pier-toy" hidden><div><small id="pier-toy-label"></small><strong id="pier-toy-name"></strong></div><button type="button" class="action-secondary" id="pier-toy-replay"></button></div>
       <p id="bag-empty"></p>
       <ul id="bag-items" class="bag-grid"></ul>
     </div>

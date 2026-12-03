@@ -92,8 +92,9 @@ function mountCollection(region, readAccount, readTotal, celebrate, openTreat) {
     const sprite = visual.querySelector(".reaction-sprite");
     for (const animation of sprite.getAnimations?.() ?? []) animation.currentTime = 0;
   }
+  const hasPierToy = () => typeof ArcadeFishing !== "undefined" && ArcadeFishing.owns();
   function hasCollection(view) {
-    return view.quantity > 0 || Object.values(view.tried).some(Boolean);
+    return hasPierToy() || view.quantity > 0 || Object.values(view.tried).some(Boolean);
   }
   function feedback(message, kind = "") {
     const out = $("reward-feedback");
@@ -105,13 +106,14 @@ function mountCollection(region, readAccount, readTotal, celebrate, openTreat) {
     const view = ArcadeRewards.view(earned, bag);
     const unlocked = goals.filter(goal => goal.value <= earned).length;
     set($("dashboard-unlocked"), copy.unlockedCount(unlocked, goals.length));
-    set($("collection-shortcut-label"), ready && view.quantity ? copy.shortcut + " · " + numbers.format(view.quantity) : copy.shortcut);
+    const totalItems = view.quantity + Number(hasPierToy());
+    set($("collection-shortcut-label"), ready && totalItems ? copy.shortcut + " · " + numbers.format(totalItems) : copy.shortcut);
     if (!dialog.open) return;
     set($("collection-unlocked"), numbers.format(unlocked) + " / " + numbers.format(goals.length));
     set($("collection-points"), ready ? numbers.format(view.available) : "—");
-    set($("collection-items"), ready ? numbers.format(view.quantity) : "—");
+    set($("collection-items"), ready ? numbers.format(totalItems) : "—");
     $("collection-account").hidden = !demo;
-    $("bag-empty").hidden = !ready || view.quantity > 0;
+    $("bag-empty").hidden = !ready || totalItems > 0;
     const played = ready ? goals.filter(goal => view.tried[goal.id]) : [];
     $("bag-theater").hidden = !played.length;
     if (played.length && !played.includes(selected)) playScene(played[0]);
@@ -255,5 +257,6 @@ function mountCollection(region, readAccount, readTotal, celebrate, openTreat) {
   window.addEventListener("pageshow", () => { if (demo !== null) void reload(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden && demo !== null) void reload(); });
   ArcadeRewards.subscribe(region.code, (changedDemo, receipt) => { if (!receipt && demo === changedDemo) void reload(); });
+  window.addEventListener("arcade-pier-collection", render);
   return { update, open };
 }

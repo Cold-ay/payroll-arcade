@@ -520,7 +520,7 @@
     }
   }
   $("rain-button").addEventListener("click", () => { burst("cash", 28); chime("rain"); notify(t("天文台發出鈔票雨警告，請打開銀包。")); });
-  $("fish-button").addEventListener("click", () => { burst("fish", 12); chime("fish"); notify(t((Payroll.snapshot(state, Date.now()).status || state.status) === "running" ? "成功摸到魚！人工繼續游入嚟。" : "成功摸到魚！條魚陪你唞吓。")); });
+  $("fish-button").addEventListener("click", () => { burst("fish", 12); chime("fish"); });
 
   function openOffice() {
     void pin.close();

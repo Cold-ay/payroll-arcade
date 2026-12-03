@@ -1,0 +1,15 @@
+.pier-surface{--pier-ink:#f5f3e9;--pier-muted:#bec8c9;--pier-lime:#c9eda5;--pier-dark:#20252a;color:var(--pier-ink);font-family:system-ui,"PingFang HK",sans-serif}
+.dialog.pier-surface{width:min(535px,calc(100% - 22px));padding:0;overflow:auto;background:var(--pier-dark);border:1px solid #576268}
+.pier-surface .pier-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;background:#22292e}
+.pier-surface .pier-heading h2,.pier-surface .pier-heading h1{margin:0;font-size:1.18rem;display:flex;align-items:center;gap:8px}
+.pier-heading canvas{width:24px;height:24px}
+.pier-view{display:block;width:100%;height:auto;aspect-ratio:8/3;image-rendering:pixelated;background:#2c4e62}
+.pier-body{padding:14px 18px 18px}
+.pier-status{display:grid;gap:5px;color:var(--pier-ink);line-height:1.5}.pier-status strong{font-size:1.06rem}.pier-status span{color:var(--pier-muted);font-size:.92rem}
+.pier-controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:15px}
+.pier-controls button,.pier-home{max-width:100%;cursor:pointer;min-height:42px;padding:7px 13px;border-radius:7px;border:1px solid #535d66;background:#30373f;color:var(--pier-ink);font:inherit;font-size:.91rem;font-weight:650}
+.pier-controls [data-pier=main]{background:var(--pier-lime);color:#21331c;border-color:var(--pier-lime)}
+.pier-controls button:disabled{opacity:.6;cursor:default}.pier-controls button:focus-visible,.pier-surface a:focus-visible{outline:3px solid #91d8ff;outline-offset:2px}
+.pier-controls [hidden],.pier-surface [hidden]{display:none!important}.pier-privacy{display:inline-block;color:#cae0dc;margin-top:10px;font-size:.85rem;text-decoration:underline}
+.pier-toy{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 0;padding:11px 13px;border:1px solid #536258;border-radius:8px;background:#252e2d}.pier-toy div{display:grid;gap:3px}.pier-toy small{color:#b6d1bb}.pier-toy[hidden]{display:none}
+@media(max-width:400px){.pier-surface .pier-heading,.pier-body{padding-inline:12px}.pier-controls button{min-height:44px}}

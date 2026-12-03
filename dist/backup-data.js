@@ -8,13 +8,15 @@ const ArcadeBackupData = (() => {
   const prefs = [base + "region.v1", ...regions.map(code => base + "scene.v1." + code)];
   const toggles = [base + "sound.v1", base + "cat-motion.v1"];
   const price = /^payroll-arcade\.treat-price\.v1\.(zh-HK|zh-MO|zh-TW|en-US)\.(demo|personal)\.[a-z][a-z0-9-]{0,63}$/;
-  const tracked = key => shiftKeys.includes(key) || leaveKeys.includes(key) || prefs.includes(key) || toggles.includes(key) || price.test(key);
+  const toy = base + "pier-toy.v1";
+  const tracked = key => key === toy || shiftKeys.includes(key) || leaveKeys.includes(key) || prefs.includes(key) || toggles.includes(key) || price.test(key);
   const bagKeys = regions.flatMap(r => ["demo", "personal"].flatMap(m => [[r,m],[r,m,"treats"]]));
   const encoder = new TextEncoder(), decoder = new TextDecoder("utf-8", { fatal: true });
   const fail = () => { throw new Error("invalid"); };
 
   function checkValue(key, value) {
     if (!tracked(key) || typeof value !== "string") fail();
+    if (key === toy && value !== "submarine") fail();
     if (shiftKeys.includes(key)) {
       const shift = JSON.parse(value);
       if (!Payroll.valid(shift)) fail();
