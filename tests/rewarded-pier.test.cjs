@@ -111,10 +111,11 @@ function testSlot(overrides = {}) {
 
 test("blank publisher settings stay off; seller and approval records use actual account data", async () => {
   const { accountMeta, sellerFile, eligible } = await import("../server/pier-publisher.mjs");
+  const pier = new Request(settings.gameOrigin);
   const unpublished = { ...settings, adUnitPath: "", publisherId: "", authorizedSellers: [] };
   assert.equal(settings.validUnit(unpublished.adUnitPath), false);
-  assert.equal(accountMeta(unpublished), null);
-  assert.equal(sellerFile(unpublished).status, 404);
+  assert.equal(accountMeta(pier, unpublished), null);
+  assert.equal(sellerFile(pier, unpublished).status, 404);
   assert.equal(settings.validUnit("/6355419/Travel/Europe/France/Paris"), false);
   assert.equal(settings.validUnit("/22639388115/rewarded_web_example"), false);
   assert.equal(settings.validUnit(unit), true);
@@ -125,8 +126,12 @@ test("blank publisher settings stay off; seller and approval records use actual 
     publisherId: "pub-1234567890123456",
     authorizedSellers: ["google.com, pub-1234567890123456, DIRECT, f08c47fec0942fa0"],
   };
-  assert.equal(accountMeta(config), "ca-pub-1234567890123456");
-  assert.equal(await sellerFile(config).text(), config.authorizedSellers[0] + "\n");
+  assert.equal(accountMeta(pier, config), "ca-pub-1234567890123456");
+  assert.equal(await sellerFile(pier, config).text(), config.authorizedSellers[0] + "\n");
+  for (const origin of [...settings.dashboardOrigins, "https://preview.payroll-arcade-pier.pages.dev"]) {
+    assert.equal(accountMeta(new Request(origin), config), null);
+    assert.equal(sellerFile(new Request(origin), config).status, 404);
+  }
   const req = (origin, country, gpc) => ({
     url: origin + "/",
     cf: { country },

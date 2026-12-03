@@ -1,16 +1,19 @@
 import settings from "../dist/pier-settings.js";
 
 export const publisher = settings;
-export function accountMeta(s = settings) {
-  return /^pub-[0-9]{16}$/.test(s.publisherId) ? "ca-" + s.publisherId : null;
+function isPier(request, s) {
+  return new URL(request.url).origin === s.gameOrigin;
 }
-export function sellerFile(s = settings) {
+export function accountMeta(request, s = settings) {
+  return isPier(request, s) && /^pub-[0-9]{16}$/.test(s.publisherId) ? "ca-" + s.publisherId : null;
+}
+export function sellerFile(request, s = settings) {
   const lines = s.authorizedSellers;
   const valid = (line) =>
     typeof line === "string" &&
     /^[a-z0-9.-]+\s*,\s*[a-zA-Z0-9._-]+\s*,\s*(DIRECT|RESELLER)(?:\s*,\s*[a-zA-Z0-9]+)?$/.test(line) &&
     !/[\r\n]/.test(line);
-  if (!Array.isArray(lines) || !lines.length || !lines.every(valid))
+  if (!isPier(request, s) || !Array.isArray(lines) || !lines.length || !lines.every(valid))
     return new Response("No published seller records.\n", {
       status: 404,
       headers: { "Cache-Control": "no-store", "Content-Type": "text/plain; charset=utf-8" },
@@ -22,7 +25,7 @@ export function sellerFile(s = settings) {
 export function eligible(request, s = settings) {
   const region = request.cf?.country;
   return (
-    new URL(request.url).origin === s.gameOrigin &&
+    isPier(request, s) &&
     s.validUnit(s.adUnitPath) &&
     typeof region === "string" &&
     s.markets.includes(region) &&

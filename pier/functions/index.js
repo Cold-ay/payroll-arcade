@@ -28,7 +28,7 @@ export async function onRequestGet(context) {
         e.setAttribute("nonce", nonce);
       },
     });
-  return siteTag(html, accountMeta()).transform(
+  return siteTag(html, accountMeta(context.request)).transform(
     new Response(response.body, { status: response.status, headers }),
   );
 }

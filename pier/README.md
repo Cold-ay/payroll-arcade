@@ -4,7 +4,7 @@
 
 ## 網域同審批
 
-1. 現有出糧台係 `payroll-arcade.pages.dev`，獨立遊戲預設係 `payroll-arcade-pier.pages.dev`。兩個都係獨立嘅可註冊站點。`pages.dev` 列於 Public Suffix List，Google AdSense 接受呢類平台上嘅獨立專案網址。可以先送實際放廣告嘅碼頭站審核。如果你亦喺出糧台做驗證，可以加入出糧台網址。Google 或你揀嘅合作夥伴會自行審批。部分 Ad Manager 合作夥伴可以對代管子網域有額外要求。
+1. 現有出糧台係 `payroll-arcade.pages.dev`，獨立遊戲預設係 `payroll-arcade-pier.pages.dev`。兩個都係獨立嘅可註冊站點。`pages.dev` 列於 Public Suffix List，Google AdSense 接受呢類平台上嘅獨立專案網址。今次送審嘅係獨立碼頭，網站驗證標記同賣方紀錄由設定中嘅正式碼頭網址提供。Google 或你揀嘅合作夥伴會自行審批。部分 Ad Manager 合作夥伴可以對代管子網域有額外要求。
 2. 想長期用自家品牌，可以將自己嘅域名綁到 Cloudflare Pages，分開出糧台同碼頭，例如主域及 `play.` 子域。更新 `dist/pier-settings.js` 嘅網域設定、對應連結同桌寵/備份容許來源後重新部署。換域會改變瀏覽器儲存空間，舊站先備份、喺新站還原。今次接入毋須購買域名。
 3. 由零開始自行開 Google Ad Manager，需要先有有效嘅 AdSense 帳戶。喺 AdSense 嘅 Sites 加入實際投放嘅 `payroll-arcade-pier.pages.dev`。先填下文嘅公開發布商 ID，再部署，首頁便會輸出帳戶驗證 meta tag。亦可用帳戶提供嘅 `ads.txt` 驗證。按 Google 要求完成內容、私隱、帳戶及付款設定，確認 Sites 顯示 Ready。然後用同一個 AdSense 帳戶開 Ad Manager，建立第一張訂單前確認聯播網時區同貨幣。經 MCM 合作方接入就跟佢嘅網域批准流程。[Google 官方開戶流程](https://support.google.com/admanager/answer/7084151?hl=zh-Hant)
 

@@ -1,11 +1,11 @@
-/* Public publishing settings. Copy real values from the publisher account after approval. */
+/* Public AdSense site verification. Set an Ad Manager unit when rewarded demand is ready. */
 const ArcadePierSettings = (() => {
   const gameOrigin = "https://payroll-arcade-pier.pages.dev";
   const home = "https://payroll-arcade.pages.dev";
   const dashboardOrigins = [home, "https://payroll-arcade-hk.spicy-dog-4235.chatgpt.site"];
-  const publisherId = "";
+  const publisherId = "pub-2974854560906868";
   const adUnitPath = "";
-  const authorizedSellers = [];
+  const authorizedSellers = ["google.com, pub-2974854560906868, DIRECT, f08c47fec0942fa0"];
   const markets = ["HK", "MO", "TW", "US"];
   function validUnit(path) {
     return (
