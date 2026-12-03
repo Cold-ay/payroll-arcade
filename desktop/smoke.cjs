@@ -422,7 +422,10 @@ module.exports = async function smoke({
     );
   } finally {
     server.close();
-    if (board && !board.isDestroyed()) board.destroy();
+    server.closeAllConnections();
+    for (const window of BrowserWindow.getAllWindows()) {
+      if (!window.isDestroyed()) window.destroy();
+    }
   }
-  app.quit();
+  app.exit(0);
 };

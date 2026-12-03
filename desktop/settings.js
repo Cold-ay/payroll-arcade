@@ -15,9 +15,26 @@
     ],
   };
   let saved;
-  function render(state) {
+  const pending = new Map();
+  function change(key, value) {
+    const write = api.change(key, value);
+    pending.set(key, write);
+    write.then((state) => {
+      if (pending.get(key) !== write) return;
+      pending.delete(key);
+      if (state) render(saved ? { ...saved, [key]: state[key] } : state, key);
+    }).catch(() => {
+      if (pending.get(key) !== write) return;
+      pending.delete(key);
+      render(saved, key);
+    });
+  }
+  function render(state, acknowledgedKey) {
     if (!state) return;
+    const previous = saved;
     saved = state;
+    const changed = (key) =>
+      !pending.has(key) && (key === acknowledgedKey || previous?.[key] !== state[key]);
     document.documentElement.lang = state.region;
     const labels = copy[state.region] || copy["zh-HK"];
     ["heading", "size-label", "hide-label", "hint", "pay-label"].forEach((id, index) => {
@@ -27,25 +44,25 @@
     for (const input of [range, number]) {
       input.min = state.minSize;
       input.max = state.maxSize;
-      input.value = state.size;
+      if (changed("size")) input.value = state.size;
     }
-    $("edge-hide").checked = state.edgeHide;
-    $("show-pay").checked = state.showPay;
+    if (changed("edgeHide")) $("edge-hide").checked = state.edgeHide;
+    if (changed("showPay")) $("show-pay").checked = state.showPay;
   }
   range.addEventListener("input", () => {
     number.value = range.value;
   });
-  range.addEventListener("change", () => api.change("size", range.valueAsNumber));
+  range.addEventListener("change", () => change("size", range.valueAsNumber));
   number.addEventListener("change", () => {
     if (!saved) return;
     const next = Number.isFinite(number.valueAsNumber)
       ? Math.min(saved.maxSize, Math.max(saved.minSize, Math.round(number.valueAsNumber)))
       : saved.size;
     range.value = number.value = next;
-    api.change("size", next);
+    change("size", next);
   });
-  $("edge-hide").addEventListener("change", (e) => api.change("edgeHide", e.target.checked));
-  $("show-pay").addEventListener("change", (e) => api.change("showPay", e.target.checked));
+  $("edge-hide").addEventListener("change", (e) => change("edgeHide", e.target.checked));
+  $("show-pay").addEventListener("change", (e) => change("showPay", e.target.checked));
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") window.close();
   });

@@ -3,8 +3,49 @@ const assert = require("node:assert/strict");
 const { mkdtempSync, readFileSync, writeFileSync, rmSync } = require("node:fs");
 const path = require("node:path");
 const { tmpdir } = require("node:os");
+const vm = require("node:vm");
 const { openPreferences } = require("../desktop/preferences.cjs");
 const Payroll = require("../dist/payroll.js");
+
+test("slow settings acknowledgements preserve rapid edits to different cat options", async () => {
+  const fields = new Map();
+  function input(id) {
+    if (!fields.has(id)) {
+      fields.set(id, { addEventListener(name, fn) { this[name] = fn; } });
+    }
+    return fields.get(id);
+  }
+  const initial = { region: "zh-HK", size: 144, minSize: 96, maxSize: 360, showPay: true, edgeHide: true };
+  const replies = [];
+  let notify;
+  vm.runInNewContext(readFileSync(require.resolve("../desktop/settings.js"), "utf8"), {
+    document: { getElementById: input, documentElement: {}, addEventListener() {} },
+    window: { catSettings: {
+      read: async () => initial,
+      onState(fn) { notify = fn; },
+      change() { return new Promise(resolve => replies.push(resolve)); },
+    } },
+  });
+  await Promise.resolve();
+  const edge = input("edge-hide"), pay = input("show-pay");
+  edge.checked = false;
+  edge.change({ target: edge });
+  pay.checked = false;
+  pay.change({ target: pay });
+  notify(initial);
+  assert.equal(edge.checked, false);
+  assert.equal(pay.checked, false);
+  const both = { ...initial, edgeHide: false, showPay: false };
+  notify(both);
+  replies[1](both);
+  await Promise.resolve();
+  replies[0]({ ...initial, edgeHide: false });
+  await Promise.resolve();
+  assert.equal(edge.checked, false);
+  assert.equal(pay.checked, false);
+  notify({ ...both, edgeHide: true });
+  assert.equal(edge.checked, true);
+});
 
 function setup(t) {
   const dir = mkdtempSync(path.join(tmpdir(), "arcade-prefs-test-"));

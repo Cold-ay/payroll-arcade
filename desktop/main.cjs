@@ -406,8 +406,10 @@ async function start() {
   localOnly(win);
   const trusted = (e) => fromPage(e, win, petPage);
   ipcMain.handle("settings-read", (e) => (fromPage(e, settingsWin, settingsPage) ? settingsState() : null));
-  ipcMain.on("settings-change", (e, key, value) => {
-    if (fromPage(e, settingsWin, settingsPage)) setOption(key, value);
+  ipcMain.handle("settings-change", (e, key, value) => {
+    if (!fromPage(e, settingsWin, settingsPage)) return null;
+    setOption(key, value);
+    return settingsState();
   });
   ipcMain.handle("pet-initial", (e) => {
     if (!trusted(e)) return null;
