@@ -58,7 +58,7 @@ function testSlot(overrides = {}) {
   const ctx = {
     window: win,
     document: doc,
-    location: { origin: settings.gameOrigin },
+    location: { origin: settings.gameOrigin, pathname: "/" },
     navigator: { onLine: true },
     ArcadePierSettings: { ...settings, adUnitPath: unit },
     setTimeout(fn) {
@@ -141,6 +141,11 @@ test("blank publisher settings stay off; seller and approval records use actual 
   assert.equal(eligible(req(settings.gameOrigin, "US", true), config), false);
   assert.equal(eligible(req(settings.gameOrigin, "GB"), config), false);
   assert.equal(eligible(req(settings.home, "HK"), config), false);
+  for (const path of ["/privacy", "/guide/taipei/", "/ads.txt", "/missing"]) {
+    const request = req(settings.gameOrigin, "HK");
+    request.url = settings.gameOrigin + path;
+    assert.equal(eligible(request, config), false);
+  }
 });
 
 test("one rewarded slot, real readiness, deliberate show, grant once; closing always destroys", () => {
@@ -216,6 +221,8 @@ test("default unconfigured mode, non-game origin, embedded windows and privacy s
   for (const alter of [
     (x) => (x.ctx.ArcadePierSettings.adUnitPath = ""),
     (x) => (x.ctx.location.origin = settings.home),
+    (x) => (x.ctx.location.pathname = "/guide/macao/"),
+    (x) => (x.doc.querySelector = () => null),
     (x) => (x.ctx.window.top = {}),
     (x) => (x.ctx.navigator.globalPrivacyControl = true),
     (x) => (x.doc.documentElement.dataset.ads = "off"),

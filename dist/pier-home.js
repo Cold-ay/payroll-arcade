@@ -10,6 +10,11 @@
   let round;
   $("privacy-link").textContent = t.privacy;
   $("fishing-title").textContent = t.title;
+  const notebook = $("pier-notebook-link");
+  const harborURL = new URL("/", ArcadePierSettings.gameOrigin);
+  harborURL.search = new URLSearchParams({ region, port: scene });
+  notebook.href = harborURL.href;
+  notebook.textContent = t.notebook;
   $("fishing-x").setAttribute("aria-label", t.close);
   $("pier-toy-name").textContent = t.toy;
   $("pier-toy-label").textContent = t.saved;

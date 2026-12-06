@@ -9,11 +9,13 @@ const PierRewarded = (() => {
     return (
       window.top === window &&
       location.origin === c.gameOrigin &&
+      location.pathname === "/" &&
       !document.hidden &&
       navigator.onLine &&
       navigator.globalPrivacyControl !== true &&
       c.validUnit(c.adUnitPath) &&
-      document.documentElement.dataset.ads === "eligible"
+      document.documentElement.dataset.ads === "eligible" &&
+      Boolean(document.querySelector("#pier-catch-detail[data-kind]:not([hidden])"))
     );
   }
   function request(events) {

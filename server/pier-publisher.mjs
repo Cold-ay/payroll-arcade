@@ -26,6 +26,7 @@ export function eligible(request, s = settings) {
   const region = request.cf?.country;
   return (
     isPier(request, s) &&
+    new URL(request.url).pathname === "/" &&
     s.validUnit(s.adUnitPath) &&
     typeof region === "string" &&
     s.markets.includes(region) &&

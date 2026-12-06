@@ -3,6 +3,7 @@
 .pier-surface .pier-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;background:#22292e}
 .pier-surface .pier-heading h2,.pier-surface .pier-heading h1{margin:0;font-size:1.18rem;display:flex;align-items:center;gap:8px}
 .pier-heading canvas{width:24px;height:24px}
+.pier-notebook-link{display:inline-block;margin:0 18px 16px;color:var(--pier-lime);font-size:.92rem;text-underline-offset:.2em}
 .pier-view{display:block;width:100%;height:auto;aspect-ratio:8/3;image-rendering:pixelated;background:#2c4e62}
 .pier-body{padding:14px 18px 18px}
 .pier-status{display:grid;gap:5px;color:var(--pier-ink);line-height:1.5}.pier-status strong{font-size:1.06rem}.pier-status span{color:var(--pier-muted);font-size:.92rem}

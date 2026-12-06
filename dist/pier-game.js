@@ -1,6 +1,7 @@
 const ArcadeFishing = (() => {
   const labels = {
     title: ["帶薪摸魚", "帶薪摸魚", "Fishing break"],
+    notebook: ["去碼頭收集漁獲印", "到碼頭收集漁獲印章", "Collect stamps at the pier"],
     dock: ["貓留咗支魚竿畀你。", "貓咪幫你留了一支釣竿。", "The cat saved you a fishing rod."],
     hint: [
       "等浮標一沉，撳一下提竿。",
@@ -99,7 +100,7 @@ const ArcadeFishing = (() => {
       return false;
     }
   }
-  function mount(root, { code, scene, atlas, motion, exit, hasToy, offer, requestAd, onReward, privacyURL }) {
+  function mount(root, { code, scene, atlas, motion, exit, hasToy, offer, requestAd, onReward, onCatch, onCast, privacyURL }) {
     const t = copy(code),
       find = (id) => root.querySelector('[data-pier="' + id + '"]');
     const art = ArcadePier.mount(find("view"), atlas, motion);
@@ -219,6 +220,7 @@ const ArcadeFishing = (() => {
       if (phase === "dock" || phase === "caught" || phase === "sail") {
         clearTimeout(timer);
         offered = false;
+        onCast?.();
         change("cast");
         timer = setTimeout(
           () => {
@@ -228,6 +230,7 @@ const ArcadeFishing = (() => {
         );
       } else if (phase === "bite") {
         caught = ["fish", "mouse", "boot"][Math.floor(Math.random() * 3)];
+        onCatch?.(caught, scene);
         offered = Boolean(offer?.() && !hasToy() && !granted);
         change("caught", "", true);
       } else if (phase === "consent") {
@@ -265,6 +268,13 @@ const ArcadeFishing = (() => {
     });
     window.addEventListener("pagehide", close);
     return {
+      setScene(next) {
+        if (!codes.includes(next) || phase === "playing") return false;
+        close();
+        scene = next;
+        change("dock");
+        return true;
+      },
       open(replay = false) {
         close();
         change(replay && (granted || hasToy()) ? "sail" : "dock");

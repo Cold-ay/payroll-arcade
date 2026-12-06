@@ -66,6 +66,7 @@ const ArcadePierLink = (() => {
         return false;
       }
       const url = new URL("/", cfg.gameOrigin);
+      url.searchParams.set("region", code);
       url.hash = new URLSearchParams({
         id,
         from: String(cfg.dashboardOrigins.indexOf(location.origin)),
