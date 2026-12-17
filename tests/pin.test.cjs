@@ -129,6 +129,29 @@ test("an embedded browser that immediately dismisses its PiP window gives the us
   assert.equal(ui.elements.get("popout-button").attributes["aria-pressed"], "false");
 });
 
+test("PA-06: closing while document PiP is opening discards the late window without a fallback", async () => {
+  const ui = setup(true);
+  let closed = 0;
+  ui.child.addEventListener("pagehide", () => closed++);
+  ui.click();
+  await ui.pin.close();
+  await new Promise(setImmediate);
+  assert.equal(closed, 1);
+  assert.equal(Boolean(ui.elements.get("pin-help").open), false);
+  assert.equal(ui.elements.get("popout-button").attributes["aria-pressed"], "false");
+});
+
+test("PA-06: a late native PiP entry after closing must go back inline with no captions", async () => {
+  const ui = setup(false, undefined, undefined, { native: true, captions: true });
+  ui.click();
+  await ui.pin.close();
+  ui.video.webkitSetPresentationMode("picture-in-picture");
+  assert.equal(ui.video.webkitPresentationMode, "inline");
+  assert.equal(ui.video.track.mode, "disabled");
+  assert.equal(ui.video.track.cue.text.trim(), "");
+  assert.equal(ui.elements.get("pin-help").open, false);
+});
+
 test("a browser without a native PiP API offers a choice and leaves the shift running", () => {
   const ui = setup(false);
   ui.click();
@@ -242,4 +265,72 @@ test("document PiP provides direct petting and action buttons alongside the inde
   ui.advance(3600000); assert.match(amount.textContent,/HK\$100\.000000/);
   ui.pause(); ui.advance(5000); assert.match(meta.textContent,/已暫停/); assert.equal(movie.paused,false);
   await ui.pin.close(); assert.equal(movie.paused,true);
+});
+
+test("PA-05: document PiP clears pet earnings immediately and keeps the cat and controls active", async () => {
+  const ui = setup(true, undefined, petScene);
+  ui.click(); await new Promise(setImmediate);
+  const [scene, info] = ui.child.document.body.children;
+  const [status, amount, , pad] = info.children;
+  ui.advance(3600000);
+  assert.match(amount.textContent, /HK\$100/);
+  ui.pin.setPrivacy(true);
+  assert.equal(amount.textContent, "");
+  assert.equal(status.textContent, "計薪中");
+  scene.children[0].readyState = 2;
+  pad.children[1].dispatchEvent(new Event("click"));
+  assert.equal(scene.children[0].currentTime, 10.05);
+  ui.advance(1800000);
+  assert.equal(amount.textContent, "");
+  ui.pin.setPrivacy(false);
+  assert.match(amount.textContent, /HK\$150/);
+  await ui.pin.close();
+});
+
+test("PA-05: a pending canvas window opens masked and repaints its accessible name immediately", async () => {
+  const ui = setup(true);
+  ui.click();
+  ui.pin.setPrivacy(true);
+  await new Promise(setImmediate);
+  ui.advance(3600000);
+  assert.match(ui.canvas.attributes["aria-label"], /銀碼已隱藏/);
+  assert.doesNotMatch(ui.painted.join(" "), /\$|100\.00/);
+  ui.pin.setPrivacy(false);
+  assert.match(ui.canvas.attributes["aria-label"], /HK\$100/);
+  ui.pin.setPrivacy(true);
+  assert.doesNotMatch(ui.canvas.attributes["aria-label"], /\$|100/);
+  await ui.pin.close();
+});
+
+test("PA-05: hiding during Safari playback cancels live captions and only allows cat video", async () => {
+  const ui = setup(true, undefined, petScene, { native: true, captions: true });
+  ui.click();
+  ui.video.readyState = 2; ui.video.videoWidth = 576;
+  ui.video.dispatchEvent(new Event("loadedmetadata"));
+  ui.elements.get("retry-pin-video").dispatchEvent(new Event("click"));
+  assert.match(ui.video.track.cue.text, /HK\$/);
+  ui.pin.setPrivacy(true);
+  assert.equal(ui.video.webkitPresentationMode, "inline");
+  assert.equal(ui.video.track.cue.text.trim(), "");
+  assert.equal(ui.video.track.mode, "disabled");
+  ui.click();
+  ui.advance(3600000);
+  ui.video.dispatchEvent(new Event("timeupdate"));
+  assert.equal(ui.elements.get("pin-cat").hidden, true);
+  assert.equal(ui.video.track.mode, "disabled");
+  assert.equal(ui.video.track.cue.text.trim(), "");
+  await ui.pin.close();
+});
+
+test("PA-05: a live canvas stream stops and falls back to the local cat clip", async () => {
+  const ui = setup(false, undefined, undefined, { native: true, stream: true });
+  ui.click();
+  assert.ok(ui.capture.frames > 0);
+  ui.pin.setPrivacy(true);
+  assert.equal(ui.capture.stops, 1);
+  assert.equal(ui.video.srcObject, null);
+  assert.equal(ui.video.src, "companion-hk.mp4");
+  assert.equal(ui.elements.get("pin-cat").hidden, true);
+  assert.match(ui.painted.at(-1), /銀碼已隱藏/);
+  await ui.pin.close();
 });

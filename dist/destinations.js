@@ -3,10 +3,10 @@ const Destinations = (() => {
   const regionKey = "payroll-arcade.region.v1";
   const sceneKey = code => "payroll-arcade.scene.v1." + code;
   const artwork = {
-    "zh-HK": { poster: "assets/cat-keyboard.jpg", loop: "assets/cat-keyboard.gif", atlas: "assets/typing-frames.jpg", video: "assets/companion-hk.mp4", petVideo: "assets/pet-hk.mp4" },
-    "zh-MO": { poster: "assets/cat-keyboard-mo.jpg", loop: "assets/cat-keyboard-mo.gif", atlas: "assets/typing-frames-mo.jpg", video: "assets/companion-mo.mp4", petVideo: "assets/pet-mo.mp4" },
-    "zh-TW": { poster: "assets/cat-keyboard-tw.jpg", loop: "assets/cat-keyboard-tw.gif", atlas: "assets/typing-frames-tw.jpg", video: "assets/companion-tw.mp4", petVideo: "assets/pet-tw.mp4" },
-    "en-US": { poster: "assets/cat-keyboard-us.jpg", loop: "assets/cat-keyboard-us.gif", atlas: "assets/typing-frames-us.jpg", video: "assets/companion-us.mp4", petVideo: "assets/pet-us.mp4" },
+    "zh-HK": { poster: "assets/cat-keyboard-still.jpg", atlas: "assets/typing-frames.jpg", video: "assets/companion-hk.mp4", petVideo: "assets/pet-hk.mp4" },
+    "zh-MO": { poster: "assets/cat-keyboard-mo-still.jpg", atlas: "assets/typing-frames-mo.jpg", video: "assets/companion-mo.mp4", petVideo: "assets/pet-mo.mp4" },
+    "zh-TW": { poster: "assets/cat-keyboard-tw-still.jpg", atlas: "assets/typing-frames-tw.jpg", video: "assets/companion-tw.mp4", petVideo: "assets/pet-tw.mp4" },
+    "en-US": { poster: "assets/cat-keyboard-us-still.jpg", atlas: "assets/typing-frames-us.jpg", video: "assets/companion-us.mp4", petVideo: "assets/pet-us.mp4" },
   };
   const codes = Object.keys(artwork);
   const cityNames = ["香港", "澳門", "台北", "紐約"];
@@ -40,12 +40,13 @@ const Destinations = (() => {
       : "戴黑超嘅橘貓喺" + city(sceneCode) + "敲鍵盤，背後係" + landmark(sceneCode) + "。";
   const destination = { ...artwork[sceneCode], code: sceneCode, city: city(sceneCode), alt };
 
-  function choose(next, scenes) {
+  function choose(next, scenes, fishing = false) {
     const url = new URL(location.href);
     if (scenes) {
       write(sceneKey(code), next);
       url.searchParams.set("region", code);
       url.searchParams.set("scene", next);
+      if (fishing) url.hash = "fishing";
     } else {
       write(regionKey, next);
       url.searchParams.set("region", next);
@@ -54,6 +55,12 @@ const Destinations = (() => {
     location.assign(url.href);
   }
   function mount() {
+    // Resolve the saved scene before requesting any poster, including on non-HK pages.
+    const image = document.getElementById("meme-image");
+    image.addEventListener("error", () => {
+      if (image.src.endsWith("-still.jpg")) image.src = image.src.replace("-still.jpg", ".jpg");
+    });
+    image.src = destination.poster;
     ArcadeLocale.apply(document, region);
     const el = id => document.getElementById(id);
     const modal = el("destination-dialog");
@@ -107,7 +114,9 @@ const Destinations = (() => {
     regionButton.addEventListener("click", () => open(false));
     sceneButton.addEventListener("click", () => open(true));
   }
-  return { region, destination, mount };
+  return { region, destination, mount, fishAt: port => {
+    if (codes.includes(port)) choose(port, true, true);
+  } };
 })();
 const activeRegion = Destinations.region;
 const activeDestination = Destinations.destination;

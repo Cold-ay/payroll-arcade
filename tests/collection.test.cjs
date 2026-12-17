@@ -38,9 +38,11 @@ function setup(store) {
   const profile = { total: 5, demo: true };
   let celebrations = 0;
   const mount = vm.runInNewContext(source + "\nmountCollection", context);
-  const ui = mount(us, () => profile, demo => demo === profile.demo ? profile.total : null, () => celebrations++);
+  const reactions = [];
+  const ui = mount(us, () => profile, demo => demo === profile.demo ? profile.total : null, () => celebrations++,
+    () => {}, undefined, (goal, kind) => { if (goal) reactions.push([goal.id, kind]); });
   ui.update(profile.total, profile.demo);
-  return { el, profile, ui, celebrations: () => celebrations };
+  return { el, profile, ui, reactions, celebrations: () => celebrations };
 }
 
 test("a cold bag shortcut restores the right tab, and spending leaves lifetime unlocks and the player's focus intact", async () => {
@@ -120,4 +122,51 @@ test("using the last cup leaves a replayable animation, including on a cold reop
   assert.equal(ui.el("bag-panel").hidden, false);
   assert.equal(ui.el("bag-theater").hidden, false);
   assert.equal(ui.el("scene-choices").children.filter(b => !b.hidden).length, 1);
+});
+
+test("PA-08: a second click during a write and free replays never spend or celebrate twice", async () => {
+  let bag = {}, orders = 0, commit;
+  const { el, celebrations, reactions, profile } = setup({
+    load: async () => bag,
+    async feed(region, demo, goal, kind, line, current) {
+      orders++;
+      assert.deepEqual([region, demo, goal.id, kind, line, current()], ["en-US", true, "deli-coffee", "sip", undefined, 5]);
+      await new Promise(resolve => { commit = resolve; });
+      bag = { [goal.id]: { count: 1, spent: 3, used: 1 } };
+      return { status: "ok", bag };
+    },
+  });
+  await afterCommit();
+  const feed = el("feed-button");
+  feed.click(); feed.click();
+  assert.equal(orders, 1);
+  assert.equal(celebrations(), 0);
+  assert.deepEqual(reactions, []);
+  commit();
+  await afterCommit();
+  el("feed-replay").click(); el("feed-replay").click();
+  assert.equal(orders, 1);
+  assert.equal(celebrations(), 1);
+  assert.deepEqual(reactions, Array(3).fill(["deli-coffee", "sip"]));
+  assert.equal(el("feed-balance").textContent, "2 points available");
+  assert.equal(profile.total, 5);
+});
+
+test("PA-08: a late demo completion cannot change the personal offer or start a reaction", async () => {
+  let finish;
+  const { el, ui, profile, celebrations, reactions } = setup({
+    load: async () => ({}),
+    feed: () => new Promise(resolve => { finish = resolve; }),
+  });
+  await afterCommit();
+  el("feed-button").click();
+  profile.demo = false;
+  ui.update(5, false);
+  await afterCommit();
+  finish({ status: "ok", bag: { "deli-coffee": { count: 1, spent: 3, used: 1 } } });
+  await afterCommit();
+  assert.equal(el("feed-balance").textContent, "5 points available");
+  assert.equal(el("feed-replay").hidden, true);
+  assert.equal(celebrations(), 0);
+  assert.deepEqual(reactions, []);
 });

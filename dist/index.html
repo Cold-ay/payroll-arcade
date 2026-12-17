@@ -9,36 +9,50 @@
   <meta name="description" content="掛住出糧街機，睇住收入逐毫秒累積。有隻打字貓陪工，亦可以試算放假後今個月預計可袋幾多。">
   <title>出糧街機 · 打工人出糧台</title>
   <link rel="icon" href="assets/coin.png" type="image/png">
-  <link rel="stylesheet" href="style.css?v=a163100fbb">
-  <link rel="stylesheet" href="pier.css?v=699873cf24">
+  <link rel="stylesheet" href="style.css?v=89d503f333">
+  <link rel="stylesheet" href="pier.css?v=e9b841fc3f">
+  <link rel="stylesheet" href="wardrobe.css?v=86ba5a16de">
   <script defer src="pay-rates.js?v=eb6bf8d4a8"></script>
-  <script defer src="roster.js?v=e7209e8a77"></script>
+  <script defer src="roster.js?v=9a33fe21a0"></script>
   <script defer src="payroll.js?v=cbf80f766c"></script>
-  <script defer src="icons.js?v=bc249b56df"></script>
-  <script defer src="locales.js?v=d066b6a639"></script>
-  <script defer src="life-copy.js?v=0e5734c555"></script>
-  <script defer src="destinations.js?v=18c3c745b9"></script>
-  <script defer src="leave.js?v=b2d9e3d3c0"></script>
-  <script defer src="roster-copy.js?v=4eec95320f"></script>
-  <script defer src="calendar.js?v=426a0e253f"></script>
-  <script defer src="pet.js?v=40cecdc390"></script>
-  <script defer src="pin.js?v=ce81064caf"></script>
-  <script defer src="rewards.js?v=734c6a3ffa"></script>
-  <script defer src="treats.js?v=c007c2812f"></script>
-  <script defer src="collection.js?v=cc0064426f"></script>
+  <script defer src="icons.js?v=aad422d6f3"></script>
+  <script defer src="locales.js?v=bba71e41d0"></script>
+  <script defer src="life-copy.js?v=952cd65f2e"></script>
+  <script defer src="destinations.js?v=3b6f7600a1"></script>
+  <script defer src="leave.js?v=8d700529d3"></script>
+  <script defer src="roster-copy.js?v=33c8e00bc3"></script>
+  <script defer src="calendar.js?v=af69725237"></script>
+  <script defer src="pet.js?v=9dc86792ad"></script>
+  <script defer src="pin.js?v=2c0c7cf0b7"></script>
+  <script defer src="rewards.js?v=398cf0f611"></script>
+  <script defer src="treats.js?v=b88ad58ca8"></script>
+  <script defer src="collection.js?v=45fefabb10"></script>
   <script defer src="desktop-link.js?v=ab6abec1b5"></script>
-  <script defer src="shift-tabs.js?v=9d9de420ec"></script>
-  <script defer src="backup-data.js?v=016fedbfb4"></script>
+  <script defer src="shift-tabs.js?v=3b53860d5d"></script>
+  <script defer src="shift-activity.js?v=4120083654"></script>
+  <script defer src="participation.js?v=6627bd8013"></script>
+  <script defer src="daily-tasks.js?v=5b58ce5645"></script>
+  <script defer src="weekly.js?v=2c2be2bf9e"></script>
+  <script defer src="shift-card.js?v=ea71e20e2e"></script>
+  <script defer src="shift-receipt.js?v=bebb67bd9f"></script>
+  <script defer src="backup-data.js?v=9784a4c6e8"></script>
   <script defer src="backup-copy.js?v=c1e43d6ad9"></script>
   <script defer src="pier-settings.js?v=a414bbc926"></script>
-  <script defer src="pier-art.js?v=420f2cb00b"></script>
-  <script defer src="pier-game.js?v=f899d153bf"></script>
-  <script defer src="pier-link.js?v=e4f72e8033"></script>
-  <script defer src="app.js?v=94c807db89"></script>
+  <script defer src="pier-art.js?v=17ea74ca80"></script>
+  <script defer src="pier-game.js?v=20113b4fc1"></script>
+  <script defer src="pier-book.js?v=ac39eaa0f0"></script>
+  <script defer src="pier-explore.js?v=3d25219334"></script>
+  <script defer src="pier-link.js?v=1c8e6b4be7"></script>
+  <script defer src="amount-privacy.js?v=49978ac174"></script>
+  <script defer src="boss.js?v=0e2b090ae0"></script>
+  <script defer src="cat-player.js?v=8d89c7d12b"></script>
+  <script defer src="wardrobe.js?v=66bf4140d1"></script>
+  <script defer src="cat-memory.js?v=8ae5032305"></script>
+  <script defer src="app.js?v=35f193d8d8"></script>
   <script defer src="cloud-backup.js?v=f38f4de3fa"></script>
-  <script defer src="pier-home.js?v=bf198d4fc1"></script>
+  <script defer src="pier-home.js?v=9802ec289c"></script>
 </head>
-<body>
+<body class="amounts-hidden">
   <header class="topbar">
     <div class="shell topbar-inner">
       <div class="brand" aria-label="出糧街機 Payroll Arcade">
@@ -50,15 +64,16 @@
           <canvas data-pixel="globe" aria-hidden="true"></canvas><span id="region-label">繁體中文（香港）</span><span id="region-short" aria-hidden="true">HK</span><i class="choice-chevron" aria-hidden="true"></i>
         </button>
         <button type="button" class="nav-button companion-button" id="companion-button" aria-pressed="false">
-          <canvas data-pixel="screen" aria-hidden="true"></canvas><span id="companion-label">陪工模式</span>
+          <canvas data-pixel="screen" aria-hidden="true"></canvas><span id="companion-label">陪工模式</span><span id="companion-short" aria-hidden="true"></span>
         </button>
         <button type="button" class="nav-button pin-action" id="popout-button" hidden aria-pressed="false" title="用系統畫中畫，切去其他 app 都睇到"><canvas data-pixel="popout" aria-hidden="true"></canvas><span id="pin-label">置頂小窗</span></button>
-        <button type="button" class="nav-button sound-button" id="sound-button" aria-pressed="false" aria-label="音效關閉，撳掣開啟">
-          <canvas data-pixel="mute" aria-hidden="true"></canvas><span id="sound-label">音效關閉</span>
-        </button>
-        <button type="button" class="nav-button settings-button" id="settings-button" aria-label="薪金設定">
+        <button type="button" class="nav-button settings-button" id="settings-button" aria-label="薪金設定" aria-haspopup="dialog" aria-controls="settings">
           <canvas data-pixel="gear" aria-hidden="true"></canvas><span>薪金設定</span>
         </button>
+        <button type="button" class="nav-button" id="amount-toggle" aria-pressed="true" aria-describedby="amount-scope">
+          <canvas data-pixel="eye-off" aria-hidden="true"></canvas><span id="amount-action">顯示銀碼</span>
+        </button>
+        <button type="button" class="nav-button boss-button" id="boss-button" aria-haspopup="dialog" aria-controls="boss-sheet"><canvas data-pixel="siren" aria-hidden="true"></canvas><span>老細嚟喇</span><kbd aria-hidden="true" hidden></kbd></button>
       </div>
     </div>
   </header>
@@ -69,16 +84,7 @@
         <h1>打工人出糧台<span class="title-cursor" aria-hidden="true"></span></h1>
         <p>你同貓各有一個鍵盤。望返過嚟，又賺多咗少少。</p>
       </div>
-      <div class="intro-tools">
-        <time id="today" class="today"><canvas data-pixel="calendar" aria-hidden="true"></canvas><span></span></time>
-        <a href="#calendar" class="collection-launch roster-launch"><canvas data-pixel="calendar" aria-hidden="true"></canvas><span id="cal-open">開更表</span></a>
-        <button type="button" class="collection-launch lunch-launch" id="lunch-button" aria-haspopup="dialog" aria-controls="treat-dialog">
-          <canvas data-pixel="meal" aria-hidden="true"></canvas><span id="lunch-label">準備食飯</span>
-        </button>
-        <button type="button" class="collection-launch" id="collection-shortcut" aria-haspopup="dialog" aria-controls="milestones">
-          <canvas data-pixel="bag" aria-hidden="true"></canvas><span id="collection-shortcut-label">成就道具袋</span>
-        </button>
-      </div>
+      <time id="today" class="today"><canvas data-pixel="calendar" aria-hidden="true"></canvas><span></span></time>
     </div>
 
     <div class="hero-grid">
@@ -86,21 +92,30 @@
         <div class="counter-texture" aria-hidden="true"></div>
         <div class="corner-marks" aria-hidden="true"></div>
         <div class="counter-heading">
-          <h2 id="earn-title"><canvas data-pixel="bars" aria-hidden="true"></canvas>今更累積收入</h2>
-          <span class="live-chip" id="run-state"><i></i><span>試玩計薪中</span></span>
+          <div class="counter-info">
+            <h2 id="earn-title"><canvas data-pixel="bars" aria-hidden="true"></canvas>今更累積收入</h2>
+            <span class="live-chip" id="run-state"><i></i><span>試玩中</span></span>
+          </div>
+          <button class="action-primary" type="button" id="personal-start" aria-haspopup="dialog" aria-controls="settings" hidden><canvas data-pixel="play" aria-hidden="true"></canvas>用我人工開工</button>
         </div>
         <div class="amount-area">
-          <div class="amount-line" id="amount-line"><span class="currency">HK$</span><span class="amount-major" id="amount-major">0.00</span><span class="amount-tail" id="amount-tail">0000</span></div>
-          <div class="rate-line"><canvas data-pixel="trend" aria-hidden="true"></canvas><span class="rate-value" id="ms-rate">+HK$0.000038</span><span class="rate-unit">／ 毫秒</span></div>
+          <div class="amount-line" id="amount-line" data-private hidden><span class="currency">HK$</span><span class="amount-major" id="amount-major"></span><span class="amount-tail" id="amount-tail"></span></div>
+          <div class="rate-line" data-private hidden><canvas data-pixel="trend" aria-hidden="true"></canvas><span class="rate-value" id="ms-rate"></span><span class="rate-unit">／ 毫秒</span></div>
+          <div class="amount-cover">
+            <div class="amount-dots" aria-hidden="true"></div>
+            <strong><canvas data-pixel="eye-off" aria-hidden="true"></canvas>銀碼已隱藏</strong>
+            <p id="amount-scope">同一瀏覽器分頁同步。3D 桌寵要另外設定。</p>
+          </div>
         </div>
-        <div class="shift-outlook">
+        <div class="shift-outlook" data-private hidden>
           <span class="outlook-label"><canvas data-pixel="flag" aria-hidden="true"></canvas><span id="outlook-label">今更仲可以賺</span></span>
-          <strong id="shift-outlook">HK$0.00</strong><small id="outlook-hours"></small>
+          <strong id="shift-outlook"></strong><small id="outlook-hours"></small>
         </div>
         <div class="counter-footer">
           <div class="clock-controls">
             <button class="action-primary" type="button" id="clock-button"><canvas data-pixel="pause" aria-hidden="true"></canvas><span id="clock-label">暫停計薪</span></button>
             <button class="action-secondary" type="button" id="finish-button"><canvas data-pixel="stop" aria-hidden="true"></canvas>收工</button>
+            <button class="action-secondary" type="button" id="receipt-open" aria-haspopup="dialog" aria-controls="receipt" aria-label="重看最近一更收工紙" hidden><canvas data-pixel="receipt" aria-hidden="true"></canvas>收工紙</button>
           </div>
           <div class="time-box"><span class="time-caption"><canvas data-pixel="clock" aria-hidden="true"></canvas>已計工時</span><span class="elapsed"><span id="elapsed-seconds">00:00:00</span><small id="elapsed-ms">.000</small></span></div>
         </div>
@@ -109,27 +124,181 @@
       <section class="panel meme-panel" aria-labelledby="meme-title">
         <div class="meme-head">
           <h2 id="meme-title"><canvas data-pixel="tv" aria-hidden="true"></canvas>迷因放送局</h2>
-          <div class="channel-tools"><span class="channel"><i></i><span id="channel">CH. 01</span></span><button type="button" id="motion-button" class="motion-button" aria-label="暫停貓動畫" title="暫停貓動畫"><canvas data-pixel="pause" aria-hidden="true"></canvas></button></div>
+          <div class="channel-tools">
+            <span class="channel"><i></i><span id="channel">CH. 01</span></span>
+            <button type="button" class="sound-button motion-button" id="sound-button" aria-pressed="false" aria-label="音效關閉，撳掣開啟">
+              <canvas data-pixel="mute" aria-hidden="true"></canvas><span id="sound-label">音效關閉</span>
+            </button>
+            <button type="button" id="motion-button" class="motion-button" aria-label="暫停貓動畫" title="暫停貓動畫"><canvas data-pixel="pause" aria-hidden="true"></canvas></button>
+            <button id="channel-button" type="button" class="channel-button" aria-label="迷因轉台"><canvas data-pixel="shuffle" aria-hidden="true"></canvas>轉台</button>
+          </div>
         </div>
         <div class="meme-display">
-          <img id="meme-image" src="assets/cat-keyboard.jpg" alt="戴黑超嘅橘貓左右手輪流敲鍵盤。" width="768" height="512" fetchpriority="high">
+          <img id="meme-image" alt="" width="600" height="400" fetchpriority="high">
+          <noscript><img src="assets/cat-keyboard-still.jpg" alt="戴黑超嘅橘貓左右手輪流敲鍵盤。" width="600" height="400"></noscript>
+          <video id="meme-video" width="600" height="400" muted playsinline loop preload="none" disablepictureinpicture disableremoteplayback aria-hidden="true" hidden></video>
+          <canvas id="outfit-stage" aria-hidden="true" hidden></canvas>
+          <div id="feed-reaction" aria-hidden="true" hidden>
+            <div class="reaction-visual"><span class="reaction-sprite"></span><canvas class="reaction-prop"></canvas></div>
+            <span id="feed-quote"></span>
+          </div>
           <div class="screen-lines" aria-hidden="true"></div>
           <button type="button" class="scene-button" id="scene-button" aria-haspopup="dialog" aria-controls="destination-dialog">
             <canvas data-pixel="location" aria-hidden="true"></canvas><span id="scene-label">香港</span><i class="choice-chevron" aria-hidden="true"></i>
           </button>
         </div>
+        <section class="milestone-panel" aria-label="出糧里程碑">
+          <button type="button" class="channel-button fish-button" id="fish-button" aria-haspopup="dialog" aria-controls="fishing-dialog"><canvas data-pixel="fish" aria-hidden="true"></canvas><span>帶薪摸魚</span><small id="fish-count" hidden></small></button>
+          <span id="fish-warning" role="status" hidden></span>
+          <button type="button" id="milestones-button" aria-haspopup="dialog" aria-controls="milestones" aria-label="睇晒成就" title="睇晒成就" aria-describedby="play-label play-name play-count goal-tag goal-name goal-amount remaining dashboard-unlocked">
+            <span id="play-slot">
+              <span id="play-content">
+                <span class="goal-label"><canvas id="play-art" aria-hidden="true"></canvas><span id="play-label">陪貓目標</span><i class="choice-chevron" aria-hidden="true"></i></span>
+                <span class="play-step"><strong id="play-name"></strong><b id="play-count"></b></span>
+              </span>
+              <span id="goal-cheer" role="status" aria-atomic="true" hidden>
+                <canvas data-pixel="happy-cat" aria-hidden="true"></canvas>
+                <span><small>喵！達成喇！</small><strong id="cheer-name"></strong></span>
+              </span>
+            </span>
+            <span class="income-goal" data-private hidden>
+              <canvas id="next-art" data-pixel="pot" aria-hidden="true"></canvas>
+              <span id="goal-tag"></span><span class="goal-name" id="goal-name"></span>
+            </span>
+          </button>
+          <div class="progress-meta" data-private hidden><span id="goal-amount"></span><strong id="progress-pct"></strong></div>
+          <div class="progress-track" data-private hidden id="goal-progress" role="progressbar" aria-label="里程碑進度" aria-valuemin="0" aria-valuemax="100"><span id="progress-fill"></span></div>
+          <span id="remaining" data-private hidden></span>
+          <span id="dashboard-unlocked" data-private hidden></span>
+        </section>
+        <div class="cat-feed">
+          <label class="feed-picker">
+            <canvas id="feed-art" aria-hidden="true"></canvas>
+            <span aria-hidden="true"><strong id="feed-name"></strong><small id="feed-balance" data-private hidden></small></span>
+            <i class="choice-chevron" aria-hidden="true"></i>
+            <select id="feed-item" disabled></select>
+          </label>
+          <button id="feed-replay" type="button" aria-describedby="feed-name" hidden></button>
+          <button id="feed-button" type="button" aria-describedby="feed-name feed-balance" aria-disabled="true"></button>
+          <p id="feed-message" role="status" aria-atomic="true"></p>
+        </div>
         <div class="meme-foot">
-          <p id="meme-quote">「鍵盤一響，黃金萬兩。」</p>
+          <button type="button" id="cat-chat" aria-haspopup="dialog" aria-controls="cat-dialog" aria-label="貓咪對白設定" title="貓咪對白設定" aria-describedby="meme-quote">
+            <canvas id="cat-pose" aria-hidden="true"></canvas>
+            <span id="meme-quote"></span>
+            <canvas data-pixel="gear" aria-hidden="true"></canvas>
+          </button>
+          <button type="button" class="channel-button" id="wardrobe-open" aria-haspopup="dialog" aria-controls="wardrobe"><canvas data-pixel="apron" aria-hidden="true"></canvas>衣櫃</button>
           <button type="button" class="channel-button" id="desktop-pet" aria-haspopup="dialog" aria-controls="desktop-dialog"><canvas data-pixel="screen" aria-hidden="true"></canvas><span id="desktop-label">3D 桌寵</span></button>
           <button type="button" class="channel-button inline-pin" id="cat-pin-button" aria-pressed="false"><canvas data-pixel="popout" aria-hidden="true"></canvas><span id="cat-pin-label">置頂小窗</span></button>
-          <button id="channel-button" type="button" class="channel-button" aria-label="迷因轉台"><canvas data-pixel="shuffle" aria-hidden="true"></canvas>轉台</button>
         </div>
       </section>
     </div>
 
+    <section class="daily-panel" id="daily-panel" aria-labelledby="daily-heading">
+      <button type="button" id="daily-open" aria-haspopup="dialog" aria-controls="daily-dialog" disabled>
+        <span class="daily-token"><canvas id="daily-icon" data-pixel="happy-cat" aria-hidden="true"></canvas></span>
+        <span class="daily-copy">
+          <span class="daily-label"><span id="daily-heading">今日貓任務</span><time id="daily-date"></time></span>
+          <strong id="daily-name"></strong>
+          <span id="daily-note"></span>
+        </span>
+        <span class="daily-change">換任務<i class="choice-chevron" aria-hidden="true"></i></span>
+      </button>
+      <div class="daily-actions">
+        <button type="button" class="action-primary" id="daily-go" hidden></button>
+        <button type="button" class="action-secondary" id="daily-skip" hidden></button>
+      </div>
+      <span id="daily-status" class="daily-status" role="status" aria-atomic="true"></span>
+    </section>
+
+    <dialog class="dialog" id="wardrobe" aria-labelledby="wardrobe-title" data-art="wardrobe-art.js?v=dce7e18a74"
+      data-ot="wardrobe-ot.js?v=25e056d3f2" data-beach="wardrobe-beach.js?v=961b9d5b17" data-japan="wardrobe-japan.js?v=9ecc9b5350">
+      <div class="dialog-head">
+        <h2 id="wardrobe-title"><canvas data-pixel="apron" aria-hidden="true"></canvas>貓咪衣櫃</h2>
+        <button type="button" class="icon-button" id="wardrobe-close" data-close aria-label="關閉衣櫃"><canvas data-pixel="cross" aria-hidden="true"></canvas></button>
+      </div>
+      <div class="wardrobe-content">
+        <div id="wardrobe-stage" role="img" aria-label="預覽">
+          <img id="wardrobe-original" alt="">
+          <canvas id="wardrobe-preview" hidden></canvas>
+          <span>預覽</span>
+        </div>
+        <div class="wardrobe-selection">
+          <p id="wardrobe-current"></p>
+          <button type="button" id="wardrobe-action" aria-controls="wardrobe-stage" hidden></button>
+        </div>
+        <div id="wardrobe-filters" role="group" aria-label="款式分類">
+          <button type="button">穿搭</button>
+          <button type="button">週貼紙</button>
+          <button type="button">明信片</button>
+          <button type="button" id="wardrobe-themes">主題</button>
+        </div>
+        <div id="wardrobe-list"></div>
+        <p id="wardrobe-hint" aria-live="polite"></p>
+        <p id="wardrobe-status" role="status"></p>
+        <button class="action-secondary" type="button" id="wardrobe-retry" hidden>重新載入</button>
+      </div>
+      <div class="wardrobe-actions">
+        <button class="text-button" type="button" id="wardrobe-reset">還原原裝</button>
+        <button class="action-secondary" type="button" data-close>取消</button>
+        <button class="action-primary" type="button" id="wardrobe-apply">套用</button>
+      </div>
+    </dialog>
+
+    <dialog class="dialog" id="cat-dialog" aria-labelledby="cat-title">
+      <div class="dialog-head">
+        <h2 id="cat-title"><canvas data-pixel="happy-cat" aria-hidden="true"></canvas>貓咪對白設定</h2>
+        <button type="button" class="icon-button" data-close aria-label="關閉貓咪對白設定"><canvas data-pixel="cross" aria-hidden="true"></canvas></button>
+      </div>
+      <button type="button" class="cat-option" id="cat-talk" aria-pressed="true" aria-describedby="cat-talk-note">
+        <strong>主動對白</strong><span aria-hidden="true"></span>
+      </button>
+      <p id="cat-talk-note">第一台跟住工時轉對白。關閉後，餵貓同重播仍然有回應。</p>
+      <button type="button" class="cat-option" id="cat-remember" aria-pressed="false" aria-describedby="cat-memory-note">
+        <strong>跨日記憶 <b id="cat-profile"></b></strong><span aria-hidden="true"></span>
+      </button>
+      <p id="cat-memory-note">只喺本機記住今日或琴日最近一次餵貓、玩玩具或釣魚嘅種類同日期。唔會備份，關閉就會清除。</p>
+      <button type="button" class="action-secondary" id="cat-clear" aria-disabled="true">清除記憶</button>
+      <p id="cat-status" role="status"></p>
+    </dialog>
+
+    <dialog class="dialog" id="daily-dialog" aria-labelledby="daily-title">
+      <div class="dialog-head">
+        <h2 id="daily-title"><canvas data-pixel="happy-cat" aria-hidden="true"></canvas>每日貓咪小任務</h2>
+        <button type="button" class="icon-button" data-close aria-label="關閉每日任務"><canvas data-pixel="cross" aria-hidden="true"></canvas></button>
+      </div>
+      <p class="daily-help">揀一個做今日目標。其他任務照計，略過唔會扣進度。</p>
+      <div id="daily-options"></div>
+      <div class="daily-keepsakes">
+        <strong>任務獎勵</strong>
+        <span><canvas data-pixel="shades" aria-hidden="true"></canvas><span id="daily-shades"></span></span>
+        <span><canvas data-pixel="nap" aria-hidden="true"></canvas><span id="daily-nap"></span></span>
+        <p>獎勵會自動記低，去貓咪衣櫃就可以試穿。</p>
+      </div>
+      <p id="daily-error" role="status" hidden></p>
+    </dialog>
+
+    <div class="intro-tools">
+      <a href="#calendar" id="roster-launch" class="collection-launch roster-launch"><canvas data-pixel="calendar" aria-hidden="true"></canvas><span id="cal-open">開更表</span></a>
+      <button type="button" class="collection-launch lunch-launch" id="lunch-button" aria-haspopup="dialog" aria-controls="treat-dialog">
+        <canvas data-pixel="meal" aria-hidden="true"></canvas><span id="lunch-label">準備食飯</span>
+      </button>
+      <button type="button" class="collection-launch" id="collection-shortcut" aria-haspopup="dialog" aria-controls="milestones">
+        <canvas data-pixel="bag" aria-hidden="true"></canvas><span id="collection-shortcut-label">成就道具袋</span>
+      </button>
+      <a href="#leave-lab" class="collection-launch leave-launch"><canvas data-pixel="calendar" aria-hidden="true"></canvas>休假試算</a>
+      <button type="button" class="collection-launch rain-launch" id="rain-button"><canvas data-pixel="cash" aria-hidden="true"></canvas><span>落鈔票雨</span></button>
+      <button type="button" class="collection-launch" id="weekly-open" aria-haspopup="dialog" aria-controls="milestones">
+        <canvas data-pixel="tea" aria-hidden="true"></canvas><span>每週收藏</span><small id="weekly-count">…</small>
+      </button>
+    </div>
+    <span id="weekly-status" class="daily-status" role="status" aria-atomic="true"></span>
+
     <dialog class="dialog" id="desktop-dialog" aria-labelledby="desktop-title">
       <div class="dialog-head"><h2 id="desktop-title">3D 桌寵</h2><button type="button" class="icon-button" data-close aria-label="關閉"><canvas data-pixel="cross" aria-hidden="true"></canvas></button></div>
       <p class="dialog-copy" id="desktop-intro"></p>
+      <p class="dialog-copy">網頁嘅隱藏設定唔會改動 3D 桌寵，請喺桌寵另行隱藏銀碼。</p>
       <div class="desktop-builds">
         <a href="https://github.com/Cold-ay/payroll-arcade/releases/latest/download/Payroll-Arcade-Pet-win-x64.zip">Windows · Intel / AMD</a>
         <a href="https://github.com/Cold-ay/payroll-arcade/releases/latest/download/Payroll-Arcade-Pet-mac-arm64.zip">Mac · Apple Silicon</a>
@@ -148,16 +317,22 @@
       <p class="dialog-copy" id="pin-help-message"></p>
       <div class="pin-stage"><canvas id="pin-canvas" width="800" height="300" aria-hidden="true" hidden></canvas><video id="pin-preview" controls muted playsinline preload="metadata"></video></div>
       <div class="pet-pad" id="pet-pad" role="group" aria-labelledby="pin-help-title" hidden></div>
-      <p class="pet-reply" id="pet-reply" role="status"></p>
+      <div class="pet-chat">
+        <span class="pet-portrait"><canvas id="pin-portrait" hidden aria-hidden="true"></canvas></span>
+        <p class="pet-reply" id="pet-reply" role="status"></p>
+      </div>
       <p id="pin-state" class="pin-state" role="status"></p>
-      <div class="pin-options"><button type="button" class="action-primary" id="retry-pin-video" hidden></button><button type="button" class="action-secondary" id="pin-cat"></button></div>
-      <button type="button" class="text-button regular-popup" id="ordinary-popup">開普通小窗</button>
+      <div class="pin-options">
+        <button type="button" class="action-primary" id="retry-pin-video" hidden></button>
+        <button type="button" class="action-secondary" id="pin-cat"></button>
+        <button type="button" class="text-button regular-popup" id="ordinary-popup">開普通小窗</button>
+      </div>
     </dialog>
 
-    <section class="stats-grid" aria-label="薪金數據">
+    <section class="stats-grid" data-private hidden aria-label="薪金數據">
       <article class="panel stat stat-lilac">
         <span class="stat-icon"><canvas data-pixel="bolt" aria-hidden="true"></canvas></span>
-        <div><h2>折算時薪</h2><p class="stat-number"><small>HK$</small><span id="hourly">0.00</span></p></div>
+        <div><h2>折算時薪 <span id="cal-rate-source"></span></h2><p class="stat-number"><small>HK$</small><span id="hourly">0.00</span></p></div>
       </article>
       <article class="panel stat stat-cyan">
         <span class="stat-icon"><canvas data-pixel="stash" aria-hidden="true"></canvas></span>
@@ -165,36 +340,48 @@
       </article>
       <article class="panel stat stat-pink">
         <span class="stat-icon"><canvas data-pixel="tea" aria-hidden="true"></canvas></span>
-        <div><h2 title="以每杯 HK$20 試算">今更奶茶購買力</h2><p class="stat-number"><span id="tea-count">0.00</span><small class="after-unit">杯</small></p></div>
+        <div><h2 id="buying-label">今更奶茶購買力</h2><p class="stat-number"><span id="tea-count"></span><small class="after-unit">杯</small></p></div>
       </article>
     </section>
 
     <section class="panel calendar-panel" id="calendar" aria-labelledby="cal-title">
       <div class="calendar-head"><h2 id="cal-heading"><canvas data-pixel="calendar" aria-hidden="true"></canvas><span id="cal-title">返工更表</span></h2>
-        <button class="action-secondary" type="button" id="cal-week"></button></div>
-      <div class="calendar-layout">
-        <div class="month-sheet">
-          <div class="month-toolbar"><h3 id="cal-month" aria-live="polite"></h3>
-            <div><button type="button" class="cal-arrow" id="cal-prev">‹</button><button type="button" id="cal-today"></button><button type="button" class="cal-arrow" id="cal-next">›</button></div></div>
-          <div id="cal-weekdays" class="cal-weekdays" aria-hidden="true"></div>
-          <div id="cal-days" class="cal-days" role="group" aria-labelledby="cal-month"></div>
-          <div class="cal-legend" id="cal-legend"></div>
-        </div>
-        <div class="cal-side">
-          <div class="cal-summary"><span id="cal-forecast-label"></span><strong id="cal-forecast"></strong>
-            <dl><div><dt id="cal-earned-label"></dt><dd id="cal-earned"></dd></div><div><dt id="cal-hours-label"></dt><dd id="cal-hours"></dd></div><div><dt id="cal-hourly-label"></dt><dd id="cal-hourly"></dd></div></dl>
-          </div>
-          <div class="cal-detail"><h3 id="cal-date"></h3><p><b class="cal-kind" id="cal-kind"></b><span id="cal-period"></span></p>
-            <div class="cal-day-pay"><span id="cal-day-label"></span><strong id="cal-day-pay"></strong></div>
-            <button class="action-secondary" type="button" id="cal-edit"></button></div>
-        </div>
+        <button class="action-secondary" type="button" id="cal-disclosure" aria-controls="cal-details" aria-expanded="false"></button></div>
+      <p class="cal-agenda"><strong id="cal-when"></strong><span id="cal-shift"></span><span id="cal-default"></span></p>
+      <div class="cal-clock">
+        <div><strong id="cal-mode"></strong> <span id="cal-basis"></span>
+          <p id="cal-rate" data-private hidden></p><p id="cal-auto-note"></p></div>
+        <button class="action-primary" id="cal-toggle" type="button" aria-describedby="cal-auto-note"></button>
       </div>
-      <div class="cal-clock"><div><strong id="cal-mode"></strong><p id="cal-auto-note"></p></div><button class="action-primary" id="cal-toggle" type="button"></button></div>
-      <p class="cal-foot" id="cal-formula"></p><p id="cal-message" class="cal-feedback" role="status"></p>
+      <p id="cal-message" class="cal-feedback" role="status"></p>
+      <div id="cal-details" hidden>
+        <div class="calendar-layout">
+          <div class="month-sheet">
+            <div class="month-toolbar"><h3 id="cal-month" aria-live="polite"></h3>
+              <button class="action-secondary" type="button" id="cal-week"></button>
+              <div><button type="button" class="cal-arrow" id="cal-prev">‹</button><button type="button" id="cal-today"></button><button type="button" class="cal-arrow" id="cal-next">›</button></div></div>
+            <div id="cal-weekdays" class="cal-weekdays" aria-hidden="true"></div>
+            <div id="cal-days" class="cal-days" role="group" aria-labelledby="cal-month"></div>
+            <div class="cal-legend" id="cal-legend"></div>
+          </div>
+          <div class="cal-side">
+            <div class="cal-summary"><span id="cal-forecast-label"></span><strong id="cal-forecast"></strong>
+              <dl><div><dt id="cal-earned-label"></dt><dd id="cal-earned"></dd></div><div><dt id="cal-hours-label"></dt><dd id="cal-hours"></dd></div>
+                <div id="cal-monthly"><dt id="cal-division-label"></dt><dd id="cal-division"></dd></div>
+                <div><dt id="cal-hourly-label"></dt><dd id="cal-hourly"></dd></div></dl>
+              <p class="cal-feedback" id="cal-empty"></p>
+            </div>
+            <div class="cal-detail"><h3 id="cal-date"></h3><p><b class="cal-kind" id="cal-kind"></b><span id="cal-period"></span></p>
+              <div class="cal-day-pay"><span id="cal-day-label"></span><strong id="cal-day-pay"></strong></div>
+              <button class="action-secondary" type="button" id="cal-edit"></button></div>
+          </div>
+        </div>
+        <p class="cal-foot" id="cal-formula"></p>
+      </div>
     </section>
     <section class="panel leave-panel" id="leave-lab" aria-labelledby="leave-title">
       <div class="panel-title"><h2 id="leave-title"><canvas data-pixel="calendar" aria-hidden="true"></canvas>休假試算</h2></div>
-      <p class="leave-intro">揀個假期長度，睇吓今個月有幾多收入可以安排。</p>
+      <p class="leave-intro" id="leave-intro"></p>
       <div class="leave-layout">
         <div class="leave-controls">
           <div class="leave-fields">
@@ -223,35 +410,11 @@
       </details>
     </section>
 
-    <div class="lower-grid">
-      <section class="panel milestone-panel" aria-labelledby="milestones-title">
-        <div class="panel-title">
-          <h2 id="milestones-title"><canvas data-pixel="trophy" aria-hidden="true"></canvas>出糧里程碑</h2>
-          <div class="milestone-actions"><span id="dashboard-unlocked"></span><button type="button" class="text-button" id="milestones-button" aria-haspopup="dialog" aria-controls="milestones">睇晒成就</button></div>
-        </div>
-        <div class="milestone-details">
-          <span class="milestone-icon"><canvas id="next-art" data-pixel="pot" aria-hidden="true"></canvas></span>
-          <div class="goal-text"><p class="goal-label" id="goal-tag">下個解鎖目標</p><p class="goal-name" id="goal-name">放工打邊爐</p></div>
-          <div class="goal-amount" id="goal-amount">HK$300</div>
-        </div>
-        <div class="progress-track" id="goal-progress" role="progressbar" aria-label="里程碑進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="progress-fill"></span></div>
-        <div class="progress-meta"><span id="remaining">仲差 HK$0.00</span><strong id="progress-pct">0%</strong></div>
-      </section>
-
-      <section class="panel effects-panel" aria-labelledby="effects-title">
-        <div class="panel-title"><h2 id="effects-title"><canvas data-pixel="gamepad" aria-hidden="true"></canvas>迷因發射器</h2></div>
-        <div class="effect-pads">
-          <button type="button" class="effect-pad pad-green" id="rain-button"><canvas data-pixel="cash" aria-hidden="true"></canvas><span>落鈔票雨</span></button>
-          <button type="button" class="effect-pad pad-purple" id="fish-button" aria-haspopup="dialog" aria-controls="fishing-dialog"><canvas data-pixel="fish" aria-hidden="true"></canvas><span>帶薪摸魚</span></button>
-          <button type="button" class="effect-pad pad-orange" id="boss-button"><canvas data-pixel="siren" aria-hidden="true"></canvas><span>老細嚟喇</span></button>
-        </div>
-      </section>
-    </div>
     <footer class="page-foot">
       <span id="privacy"><canvas data-pixel="disk" aria-hidden="true"></canvas><span>資料儲喺呢個瀏覽器</span></span>
       <a id="privacy-link" class="text-button" href="https://payroll-arcade.pages.dev/privacy" target="_blank" rel="noopener noreferrer">私隱與廣告</a>
       <button type="button" id="backup-open" class="text-button" aria-haspopup="dialog" aria-controls="backup-dialog">雲端備份</button>
-      <button type="button" id="profile-note" class="profile-note">試玩月薪 HK$24,000 · 每月 22 日 · 每日 8 小時</button>
+      <button type="button" id="profile-note" class="profile-note" tabindex="-1" aria-haspopup="dialog" aria-controls="settings">薪金設定</button>
     </footer>
     <noscript>開啟 JavaScript 就可以睇到跳動嘅收入。</noscript>
   </main>
@@ -262,11 +425,22 @@
     <canvas class="pier-view" width="384" height="144" data-pier="view" role="img" aria-labelledby="pier-round-title"></canvas>
     <div class="pier-body">
       <div class="pier-status" role="status" aria-live="polite"><strong data-pier="title" id="pier-round-title"></strong><span data-pier="note"></span></div>
+      <button type="button" class="pier-log" data-book="explore" aria-haspopup="dialog" aria-controls="city-album">
+        <span class="pier-counters" aria-live="polite" aria-atomic="true">
+          <span><span data-book="place"></span> <b data-book="count"></b></span>
+          <span><span data-book="label"></span> <b data-book="total"></b></span>
+        </span>
+        <span class="pier-stamps" data-book="icons"></span>
+      </button>
+      <p data-book="notice" role="status" hidden></p>
+      <button type="button" data-book="retry" hidden></button>
       <div class="pier-controls"><button type="button" data-pier="main"></button><button type="button" data-pier="extra" hidden></button><button type="button" data-pier="back"></button></div>
       <a class="pier-privacy" data-pier="privacy" target="_blank" rel="noopener noreferrer" hidden></a>
     </div>
     <!-- /pier-round -->
-    <a id="pier-notebook-link" class="pier-notebook-link" href="https://payroll-arcade-pier.pages.dev/" target="_blank" rel="noopener noreferrer">去碼頭收集漁獲印</a>
+    <div id="pier-cheer" class="cheer-slot"></div>
+    <a id="pier-notebook-link" class="pier-notebook-link" href="https://payroll-arcade-pier.pages.dev/" target="_blank" rel="noopener" referrerpolicy="origin" aria-describedby="pier-return-hint">去碼頭收集漁獲印</a>
+    <p id="pier-return-hint"></p>
   </dialog>
 
   <dialog class="dialog backup-dialog" id="backup-dialog" aria-labelledby="backup-title">
@@ -316,17 +490,18 @@
       <div class="treat-cat"><div class="reaction-visual" data-action="snack" aria-hidden="true"><span class="reaction-sprite"></span><canvas class="reaction-prop"></canvas></div></div>
       <div><h3 id="treat-name"></h3><p id="treat-cheer"></p></div>
     </div>
-    <div class="treat-ticket">
+    <button type="button" class="action-secondary amount-reveal" id="treat-reveal">只喺呢度顯示銀碼及消費紀錄</button>
+    <div class="treat-ticket" data-private>
       <div class="treat-figures">
         <div><span id="treat-earned-label"></span><strong id="treat-earned"></strong></div>
         <div><label id="treat-price-label" for="treat-price"></label><div class="treat-price-wrap"><span id="treat-currency"></span><input type="number" id="treat-price" min=".01" max="999999.99" step=".01" inputmode="decimal" aria-describedby="treat-price-hint"></div></div>
       </div>
       <p class="treat-time" id="treat-minutes"></p><p id="treat-portions"></p>
     </div>
-    <p class="treat-hint" id="treat-price-hint"></p>
-    <div class="treat-actions"><a class="action-primary" id="treat-provider" target="_blank" rel="noopener noreferrer"></a><button class="action-secondary" type="button" id="treat-log"></button></div>
-    <p class="treat-history" id="treat-history"></p>
-    <div class="treat-notice"><span role="status" id="treat-status"></span><button class="text-button" type="button" id="treat-undo" hidden></button></div>
+    <p class="treat-hint" id="treat-price-hint" data-private></p>
+    <div class="treat-actions"><a class="action-primary" id="treat-provider" target="_blank" rel="noopener noreferrer"></a><button class="action-secondary" type="button" id="treat-log" data-private></button></div>
+    <p class="treat-history" id="treat-history" data-private></p>
+    <div class="treat-notice" data-private><span role="status" id="treat-status"></span><button class="text-button" type="button" id="treat-undo" hidden></button></div>
   </dialog>
 
   <dialog class="dialog roster-dialog" id="cal-dialog" aria-labelledby="cal-dialog-title">
@@ -342,9 +517,18 @@
       <button id="cal-reset" type="button" class="text-button" hidden></button>
     </form>
   </dialog>
-  <dialog class="dialog settings-dialog" id="settings" aria-labelledby="settings-title">
+  <dialog class="dialog" id="amount-confirm" aria-labelledby="amount-confirm-title" aria-describedby="amount-confirm-note">
+    <div class="dialog-head"><h2 id="amount-confirm-title">暫時顯示薪金？</h2></div>
+    <p class="dialog-copy" id="amount-confirm-note">只會喺薪金設定顯示。關閉設定或切換分頁後，銀碼會繼續隱藏。</p>
+    <div class="dialog-buttons">
+      <button type="button" id="amount-cancel" class="action-secondary" data-close autofocus>取消</button>
+      <button type="button" id="amount-allow" class="action-primary">顯示薪金設定</button>
+    </div>
+  </dialog>
+
+  <dialog class="dialog settings-dialog" id="settings" aria-labelledby="settings-title" aria-describedby="settings-copy">
     <div class="dialog-head"><h2 id="settings-title"><canvas data-pixel="gear" aria-hidden="true"></canvas>薪金設定</h2><button type="button" class="icon-button" data-close aria-label="關閉薪金設定"><canvas data-pixel="cross" aria-hidden="true"></canvas></button></div>
-    <form id="settings-form">
+    <form id="settings-form" novalidate>
       <div class="settings-fields">
         <p class="dialog-copy" id="settings-copy"></p>
         <fieldset class="pay-options"><legend>工作形式</legend>
@@ -354,27 +538,96 @@
           <div class="pay-choices"><label><input type="radio" name="basis" value="hourly"><span>時薪</span></label><label><input type="radio" name="basis" value="daily"><span>日薪</span></label><label><input type="radio" name="basis" value="monthly" checked><span>月薪</span></label></div>
         </fieldset>
         <label id="pay-amount-label" for="salary">每月人工</label>
-        <div class="field-wrap"><span>HK$</span><input type="number" inputmode="decimal" id="salary" min="0.01" max="99999999.99" step="0.01" required aria-describedby="pay-rule"><span aria-hidden="true" id="pay-unit"></span></div>
+        <div class="field-wrap"><span>HK$</span><input type="number" inputmode="decimal" id="salary" min="0.01" max="99999999.99" step="0.01" required aria-describedby="pay-rule" aria-errormessage="salary-error"><span aria-hidden="true" id="pay-unit"></span></div>
+        <p class="field-error" id="salary-error" role="alert" hidden>請填 0.01 至 99,999,999.99，最多兩位小數。</p>
         <p class="pay-rule" id="pay-rule"></p>
         <div class="form-row" id="manual-pay-fields">
-          <div><label for="days">每月工作日數</label><div class="field-wrap"><input type="number" inputmode="numeric" id="days" min="1" max="31" step="1" required><span>日</span></div></div>
-          <div><label for="hours">每日工時</label><div class="field-wrap"><input type="number" inputmode="decimal" id="hours" min="0.25" max="24" step="0.25" required><span>小時</span></div></div>
+          <div><label for="days">每月工作日數</label><div class="field-wrap"><input type="number" inputmode="numeric" id="days" min="1" max="31" step="1" required aria-errormessage="days-error"><span>日</span></div>
+            <p class="field-error" id="days-error" role="alert" hidden>請填 1 至 31 嘅整數。</p></div>
+          <div><label for="hours">每日工時</label><div class="field-wrap"><input type="number" inputmode="decimal" id="hours" min="0.25" max="24" step="0.25" required aria-errormessage="hours-error"><span>小時</span></div>
+            <p class="field-error" id="hours-error" role="alert" hidden>請填 0.25 至 24 小時，每格 15 分鐘。</p></div>
         </div>
         <label class="check-row" id="manual-stop-field"><input type="checkbox" id="auto-stop"><span>計滿每日工時就自動收工</span></label>
         <label class="check-row" id="manual-close-field"><input type="checkbox" id="pause-on-close"><span>關閉最後一個出糧台分頁時，暫停手動計薪</span></label>
         <button type="button" class="text-button" id="backup-settings-open" aria-haspopup="dialog" aria-controls="backup-dialog">雲端備份</button>
-        <dl class="settings-estimate"><div><dt>折算時薪</dt><dd id="rate-preview">—</dd></div>
-          <div><dt id="preview-month-label">按打卡設定預計月入</dt><dd id="pay-month-preview">—</dd></div></dl>
       </div>
-      <button class="action-primary dialog-action" id="save-pay" type="submit">儲存並開工</button>
+      <dl class="settings-estimate" aria-live="polite" aria-atomic="true"><div><dt>折算時薪</dt><dd id="rate-preview">—</dd></div>
+        <div><dt id="preview-month-label">按打卡設定預計月入</dt><dd id="pay-month-preview">—</dd></div></dl>
     </form>
+    <div class="settings-actions">
+      <button class="action-secondary" id="keep-demo" type="button" data-close hidden>繼續試玩</button>
+      <button class="action-primary" id="save-pay" type="submit" form="settings-form">儲存並開工</button>
+    </div>
   </dialog>
 
   <dialog class="dialog" id="finish" aria-labelledby="finish-title">
     <div class="dialog-head"><h2 id="finish-title"><canvas data-pixel="flag" aria-hidden="true"></canvas>今日收工？</h2><button type="button" class="icon-button" data-close aria-label="關閉收工確認"><canvas data-pixel="cross" aria-hidden="true"></canvas></button></div>
     <p class="dialog-copy">今更收入會計入歷來累積。下次開工，就由零開始新一更。</p>
     <div class="pay-preview"><span>今更收入</span><strong id="finish-total">—</strong></div>
+    <p class="field-error" id="finish-error" role="alert" hidden></p>
     <div class="dialog-buttons"><button type="button" class="action-secondary" data-close>返多陣</button><button type="button" class="action-primary" id="confirm-finish">確認收工</button></div>
+  </dialog>
+
+  <dialog class="dialog shift-receipt" id="receipt" aria-labelledby="receipt-title" aria-describedby="receipt-rank">
+    <div class="dialog-head">
+      <h2 id="receipt-title"><canvas data-pixel="receipt" aria-hidden="true"></canvas><span id="receipt-heading">收工紙</span></h2>
+      <span id="receipt-demo" hidden>試玩紀錄</span>
+      <button type="button" class="icon-button" id="receipt-close" data-close aria-label="關閉收工紙" autofocus><canvas data-pixel="cross" aria-hidden="true"></canvas></button>
+    </div>
+    <div class="receipt-body" tabindex="0" role="region" aria-labelledby="receipt-title">
+      <section class="receipt-highlights" aria-labelledby="receipt-rank">
+        <div class="receipt-scene" role="img" aria-label="戴黑超嘅橘貓陪你收工">
+          <div id="receipt-sky"></div><div id="receipt-cat"></div>
+          <canvas id="outfit-receipt" aria-hidden="true" hidden></canvas>
+        </div>
+        <div class="receipt-award"><span>今日稱號</span><h3 id="receipt-rank"></h3></div>
+        <div id="receipt-cheer" class="cheer-slot"></div>
+        <dl class="receipt-counts">
+          <div><dt>餵貓</dt><dd id="receipt-feeds"></dd></div>
+          <div><dt>玩玩具</dt><dd id="receipt-plays"></dd></div>
+          <div><dt>成功提竿</dt><dd id="receipt-reels"></dd></div>
+        </dl>
+        <div class="receipt-ink"><h4>新漁獲印</h4><ul id="receipt-stamps"></ul><span id="receipt-no-stamps">未有新印</span></div>
+      </section>
+      <div class="receipt-stub">
+        <div id="receipt-personal" data-private hidden>
+          <div><span>今更收入</span><strong id="receipt-income"></strong></div>
+          <div><span>已計工時</span><strong id="receipt-hours"></strong></div>
+        </div>
+        <div class="receipt-target">
+          <canvas id="receipt-target-art" aria-hidden="true"></canvas><span>下一目標</span><strong id="receipt-next"></strong>
+        </div>
+      </div>
+    </div>
+    <div class="receipt-actions">
+      <button class="action-secondary" id="receipt-share" type="button" aria-haspopup="dialog" aria-controls="share-preview"><canvas data-pixel="share" aria-hidden="true"></canvas>預覽分享卡</button>
+      <button class="action-primary" id="receipt-done" type="button" data-close>收好收工紙</button>
+    </div>
+  </dialog>
+
+  <dialog class="dialog share-preview" id="share-preview" aria-labelledby="share-title" aria-describedby="share-note">
+    <div class="dialog-head">
+      <h2 id="share-title"><canvas data-pixel="share" aria-hidden="true"></canvas>收工卡預覽</h2>
+      <button type="button" class="icon-button" id="share-close" data-close aria-label="返回收工紙" autofocus><canvas data-pixel="cross" aria-hidden="true"></canvas></button>
+    </div>
+    <div class="share-stage">
+      <img id="share-image" width="1080" height="1920" alt="" hidden>
+      <span id="share-loading">製作緊收工卡…</span>
+    </div>
+    <div class="share-tools">
+      <div class="share-help">
+        <p id="share-note">只分享稱號、貓咪、互動次數同新印數量。</p>
+        <p id="share-status" role="status"></p>
+      </div>
+      <div class="share-text">
+        <p id="share-caption" tabindex="0"></p>
+        <button type="button" class="action-secondary" id="share-copy">複製短句</button>
+      </div>
+      <div class="share-actions">
+        <a class="action-primary" id="share-download" hidden><canvas data-pixel="download" aria-hidden="true"></canvas>儲存 PNG</a>
+        <button type="button" class="action-secondary" id="share-native" hidden><canvas data-pixel="share" aria-hidden="true"></canvas>分享圖片</button>
+      </div>
+    </div>
   </dialog>
 
   <dialog class="dialog collection-dialog" id="milestones" aria-labelledby="collection-title">
@@ -385,17 +638,32 @@
       </div>
       <button type="button" class="icon-button" data-close aria-label="關閉成就簿"><canvas data-pixel="cross" aria-hidden="true"></canvas></button>
     </div>
-    <div class="collection-summary">
+    <button type="button" class="action-secondary amount-reveal" id="collection-reveal">只喺呢度顯示點數及進度</button>
+    <div class="collection-summary" data-private>
       <div class="points-tile"><span id="points-label"></span><strong id="collection-points">—</strong></div>
       <div><span id="unlocked-label"></span><strong id="collection-unlocked">—</strong></div>
       <div><span id="items-label"></span><strong id="collection-items">—</strong></div>
     </div>
-    <p id="collection-rule"></p>
+    <p id="collection-rule" data-private></p>
     <div class="collection-tabs" role="tablist" aria-labelledby="collection-title">
       <button type="button" id="catalog-tab" role="tab" aria-selected="true" aria-controls="catalog-panel"></button>
       <button type="button" id="bag-tab" role="tab" aria-selected="false" aria-controls="bag-panel" tabindex="-1"></button>
+      <button type="button" id="weekly-tab" role="tab" aria-selected="false" aria-controls="weekly-panel" tabindex="-1">每週收藏</button>
     </div>
-    <div id="catalog-panel" class="collection-panel" role="tabpanel" aria-labelledby="catalog-tab"><ol id="goal-list" class="reward-catalog"></ol></div>
+    <div id="catalog-panel" class="collection-panel" role="tabpanel" aria-labelledby="catalog-tab">
+      <details id="play-details">
+        <summary><canvas data-pixel="happy-cat" aria-hidden="true"></canvas>陪貓成就<b id="play-total"></b><i class="choice-chevron" aria-hidden="true"></i></summary>
+        <ol id="play-list"></ol>
+        <p>摸魚同收工唔使點數。漁獲印跟共用圖鑑，每個碼頭分開計。</p>
+      </details>
+      <button type="button" id="city-open" aria-haspopup="dialog" aria-controls="city-album" hidden>
+        <canvas data-pixel="postcard" aria-hidden="true"></canvas><span></span><b></b>
+      </button>
+      <button type="button" id="wardrobe-catalog" aria-haspopup="dialog" aria-controls="wardrobe">
+        <canvas data-pixel="apron" aria-hidden="true"></canvas>貓咪衣櫃<i class="choice-chevron" aria-hidden="true"></i>
+      </button>
+      <ol id="goal-list" class="reward-catalog"></ol>
+    </div>
     <div id="bag-panel" class="collection-panel" role="tabpanel" aria-labelledby="bag-tab" hidden>
       <section class="bag-theater" id="bag-theater" aria-labelledby="theater-title" hidden>
         <div class="reaction-visual" data-action="snack" aria-hidden="true"><span class="reaction-sprite"></span><canvas class="reaction-prop"></canvas></div>
@@ -405,15 +673,57 @@
       <p id="bag-empty"></p>
       <ul id="bag-items" class="bag-grid"></ul>
     </div>
+    <div id="weekly-panel" class="collection-panel" role="tabpanel" aria-labelledby="weekly-tab" hidden>
+      <p id="weekly-loading">讀取週卡中…</p>
+      <div id="weekly-error" hidden>
+        <p role="status">週卡讀寫失敗，請留喺呢個分頁重試。</p>
+        <button type="button" id="weekly-retry" class="action-secondary">重試儲存</button>
+      </div>
+      <div id="weekly-body" hidden>
+        <div class="weekly-nav">
+          <h3 id="weekly-range" tabindex="-1"></h3>
+          <button type="button" class="action-secondary" id="weekly-history"></button>
+        </div>
+        <div id="weekly-list" hidden></div>
+        <section id="weekly-card" aria-labelledby="weekly-title">
+          <div class="weekly-menu">
+            <div><h3 id="weekly-title"></h3><b id="weekly-progress"></b></div>
+            <ol id="weekly-stamps">
+              <li><canvas data-pixel="tea" aria-hidden="true"></canvas><strong>凍奶茶</strong><small></small></li>
+              <li><canvas data-pixel="waffles" aria-hidden="true"></canvas><strong>雞蛋仔</strong><small></small></li>
+              <li><canvas data-pixel="tart" aria-hidden="true"></canvas><strong>蛋撻</strong><small></small></li>
+            </ol>
+          </div>
+          <div id="weekly-reward">
+            <canvas id="weekly-art" aria-hidden="true"></canvas>
+            <div><small id="weekly-reward-state"></small><strong id="weekly-reward-name"></strong></div>
+            <button class="action-secondary" type="button" id="weekly-zoom" aria-controls="weekly-art" aria-expanded="false" hidden></button>
+          </div>
+          <p id="weekly-hint"></p>
+          <p id="weekly-how">星期一至日，餵貓、成功提竿或收工，每日最多一印。免費釣魚三日都得，唔使點數。</p>
+          <button type="button" class="action-secondary" id="weekly-current" hidden>返回本週</button>
+        </section>
+        <p id="weekly-scope">四地共用週卡，試玩同個人分開。只儲喺本機。</p>
+      </div>
+    </div>
+    <div id="bag-cheer" class="cheer-slot"></div>
     <p id="reward-feedback" role="status" aria-live="polite" aria-atomic="true"></p>
   </dialog>
 
   <dialog class="boss-sheet" id="boss-sheet" aria-labelledby="sheet-title">
-    <div class="sheet-top"><div class="sheet-logo" aria-hidden="true">▦</div><h2 id="sheet-title">部門營運摘要</h2><button type="button" data-close>返回出糧台 <kbd>Esc</kbd></button></div>
+    <div class="sheet-top"><div class="sheet-logo" aria-hidden="true">▦</div><h2 id="sheet-title">部門營運摘要</h2><button type="button" data-close autofocus>返回出糧台 <kbd>Esc</kbd></button></div>
     <div class="sheet-menu">檔案　 編輯　 檢視　 插入　 格式　 資料</div>
-    <div class="formula"><strong>B2</strong><em>ƒx</em>季度工作項目跟進</div>
-    <div class="sheet-scroller"><table id="office-table" aria-label="季度工作項目跟進試算表"></table></div>
-    <div class="sheet-tab">季度摘要</div>
+    <div class="formula"><strong>B2</strong><em>ƒx</em><span id="sheet-formula"></span></div>
+    <div class="sheet-scroller" tabindex="0"><table id="office-table"></table></div>
+    <div class="sheet-footer">
+      <div class="sheet-tabs" role="group" aria-label="工作表">
+        <button type="button" aria-controls="office-table">季度摘要</button>
+        <button type="button" aria-controls="office-table">會議跟進</button>
+        <button type="button" aria-controls="office-table">項目進度</button>
+      </div>
+      <label id="boss-preference" hidden><input type="checkbox" id="boss-shortcut">啟用 B 快捷鍵</label>
+      <span id="shortcut-warning" role="status" hidden>設定只適用於此分頁</span>
+    </div>
   </dialog>
   <div id="particle-layer" aria-hidden="true"></div>
   <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>

@@ -20,8 +20,9 @@ const ArcadeBackupData = (() => {
     if (shiftKeys.includes(key)) {
       const shift = JSON.parse(value);
       if (!Payroll.valid(shift)) fail();
-      // The transport revision belongs to the locally paired desktop cat.
+      // The transport revision and shift interaction reference are device-local.
       delete shift.deskRevision;
+      delete shift.activityId;
       return JSON.stringify(shift);
     }
     if (leaveKeys.includes(key)) {
@@ -125,7 +126,8 @@ const ArcadeBackupData = (() => {
           for (let [k,v] of next) {
             if (shiftKeys.includes(k)) {
               const rev = JSON.parse(raw.get(k) ?? "null")?.deskRevision ?? 0;
-              v = JSON.stringify({ ...JSON.parse(v), deskRevision: rev + 1 });
+              const { activityId, ...shift } = JSON.parse(v);
+              v = JSON.stringify({ ...shift, deskRevision: rev + 1 });
             }
             localStorage.setItem(k,v);
           }

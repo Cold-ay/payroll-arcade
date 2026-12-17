@@ -76,6 +76,51 @@ test("two tabs can only redeem one item using the same last twenty points", asyn
   assert.equal(wallet.counts["milk-tea"], 1);
 });
 
+test("PA-08: one transaction buys and serves a drink, preserving earnings, receipts and other profiles", async () => {
+  const db = database(), shop = tab(db);
+  const serve = (balance, line) => shop.feed("zh-HK", false, tea, "sip", line, () => balance);
+  assert.equal((await serve(19.99)).status, "insufficient");
+  assert.equal((await serve(null)).status, "profile-changed");
+  assert.equal(db.rows.size, 0);
+  const first = await serve(24);
+  assert.equal(first.status, "ok");
+  assert.deepEqual(structuredClone(first.bag), { "milk-tea": { count: 1, used: 1, spent: 20 } });
+  const wallet = view(24, await shop.load("zh-HK", false));
+  assert.equal(wallet.available, 4);
+  assert.equal(wallet.earned, 24);
+  assert.equal(wallet.quantity, 0);
+  assert.equal(wallet.tried["milk-tea"], true);
+  assert.equal((await serve(24, first.bag["milk-tea"])).status, "insufficient");
+  assert.deepEqual([...db.rows.keys()], [JSON.stringify(["zh-HK", "personal"])]);
+});
+
+test("PA-08: two tabs acting on one offer cannot buy twice or turn an inventory tap into a purchase", async () => {
+  for (const line of [undefined, { count: 1, spent: 17 }, { count: 3, used: 1, spent: 54 }]) {
+    const db = database(), key = JSON.stringify(["zh-HK", "personal"]);
+    if (line) db.rows.set(key, { "milk-tea": line });
+    const results = await Promise.all([tab(db), tab(db)].map(shop =>
+      shop.feed("zh-HK", false, tea, "sip", line, () => 200)));
+    assert.deepEqual(results.map(r => r.status).sort(), ["changed", "ok"]);
+    assert.deepEqual(db.rows.get(key)["milk-tea"], {
+      count: line?.count ?? 1, spent: line?.spent ?? 20, used: (line?.used ?? 0) + 1,
+    });
+  }
+});
+
+test("PA-08: failed commits roll back everything, with a safe retry and reusable toys", async () => {
+  const db = database(), shop = tab(db), toy = { id: "red-fish", value: 100 };
+  const play = (line, total) => shop.feed("zh-HK", true, toy, "play", line, () => total);
+  db.failNextWrite = true;
+  await assert.rejects(play(undefined, 100), /quota/);
+  assert.equal(db.rows.size, 0);
+  const { bag } = await play(undefined, 100);
+  assert.deepEqual(structuredClone(bag[toy.id]), { count: 1, spent: 100, played: true });
+  const again = await play(bag[toy.id], 0);
+  assert.equal(again.status, "ok");
+  assert.deepEqual(again.bag, bag);
+  await assert.rejects(shop.feed("zh-HK", true, toy, "invalid", bag[toy.id], () => 100), /action/);
+});
+
 test("repeated copies retain their original prices and survive payroll edits and new shifts", async () => {
   const shop = tab(database());
   const pay = { salary: 16000, days: 20, hours: 8, autoStop: true };

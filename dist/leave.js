@@ -4,6 +4,8 @@ function mountLeavePlanner(getPay, readKey, writeKey, cash, region, key) {
   const english = region.code === "en-US";
   const taiwan = region.code === "zh-TW";
   const $ = id => document.getElementById(id);
+  const copy = ArcadeRosterCopy.get(region.code);
+  $("leave-intro").textContent = copy.leaveIntro;
   const duration = $("leave-duration"), unit = $("leave-unit"), kind = $("leave-kind"), percent = $("leave-percent");
   const presets = Array.from(document.querySelectorAll(".leave-presets button"));
   const decimal = new Intl.NumberFormat(region.code, { maximumFractionDigits: 4 });
@@ -37,7 +39,8 @@ function mountLeavePlanner(getPay, readKey, writeKey, cash, region, key) {
     percent.setAttribute("aria-invalid", String(!validPercent));
     const max = decimal.format(limit);
     let warning = "";
-    if (!validDuration) {
+    if (!limit && !validDuration) warning = copy.leaveEmpty;
+    else if (!validDuration) {
       warning = english ? `Enter a duration from 0 to ${max} ${unitName.toLowerCase()} for this work schedule.` :
         taiwan ? `依目前的工時設定，請輸入 0 到 ${max} ${unitName}。` : `按而家嘅工時，請輸入 0 至 ${max} ${unitName}。`;
     } else if (!validPercent) warning = t("請輸入 0 至 100 嘅照薪百分比。");

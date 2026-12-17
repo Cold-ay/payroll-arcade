@@ -241,6 +241,10 @@ const ArcadePier = (() => {
     }
     return {show,destroy};
   }
-  return {mount:makeScene};
+  function stamp(canvas, kind) {
+    const ctx = canvas.getContext("2d");
+    if (ctx) prize(brush(ctx), 13, 12, kind);
+  }
+  return {mount:makeScene, stamp, background, brush};
 })();
 if (typeof window !== "undefined") window.ArcadePier = ArcadePier;

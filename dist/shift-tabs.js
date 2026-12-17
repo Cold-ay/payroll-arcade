@@ -71,7 +71,7 @@ function mountShiftTabs(store, read, write, closing) {
       at = Date.now(),
       paused = Payroll.pauseOnClose(before, at);
     if (paused === before) return;
-    write(paused);
+    write(paused, before, at);
     try {
       sessionStorage.setItem(reloadKey, JSON.stringify({ at, revision: paused.deskRevision }));
     } catch {}
@@ -96,7 +96,7 @@ function mountShiftTabs(store, read, write, closing) {
         write({
           ...Payroll.changeStatus(current, marker.at, "running"),
           deskRevision: current.deskRevision + 1,
-        });
+        }, current, marker.at);
       }
     }
   } catch {

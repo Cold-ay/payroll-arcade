@@ -143,6 +143,13 @@ module.exports = async function smoke({
     await page("document.querySelector('#desktop-connect').click()");
     const synced = () => page("document.querySelector('#desktop-status').textContent.includes('已同步')");
     await until(synced, "retry consumed invite with the new session key");
+    assert.equal(await page("location.hash.includes('deskpet=')"), false);
+    assert.equal(await page(`(async () => {
+      const marker = JSON.parse(localStorage.getItem('payroll-arcade.desktop-link.v1'));
+      const snapshot = JSON.stringify(await ArcadeBackupData.snapshot());
+      return !!marker?.id && !snapshot.includes(marker.id) && !snapshot.includes('desktop-link') &&
+        !snapshot.includes('desktop-keys');
+    })()`), true, "the actual paired browser backup excludes the desktop link");
     assert.equal(
       await page(`new Promise((resolve, reject) => {
       const open = indexedDB.open('payroll-arcade.desktop-keys');
@@ -180,6 +187,16 @@ module.exports = async function smoke({
     assert.equal(await readMoney(), boardMoney);
     await delay(200);
     assert.equal(await readMoney(), boardMoney);
+    const webHidden = () => page("document.body.classList.contains('amounts-hidden')");
+    const toggle = () => page("document.getElementById('amount-toggle').click()");
+    const bubble = () => pet("getComputedStyle(document.querySelector('#bubble')).display !== 'none'");
+    await toggle();
+    assert.equal(await webHidden(), true);
+    assert.equal(prefs().showPay, true);
+    assert.equal(await bubble(), true);
+    assert.equal(await readMoney(), boardMoney);
+    await toggle();
+    assert.equal(await webHidden(), false);
     await board.loadURL("http://127.0.0.1:8000/?region=zh-HK&test=reconnect");
     await until(synced, "reload and reconnect from the stored browser key without a pairing code");
     assert.equal(await readMoney(), boardMoney);
@@ -203,9 +220,12 @@ module.exports = async function smoke({
       "const field=document.createElement('textarea');field.id='test-editor';document.body.append(field);field.focus();",
     );
     await until(() => page("document.activeElement.id==='test-editor'"), "editor focus");
-    const [w, h] = win.getSize(),
-      x = Math.round(w * 0.48),
-      y = Math.round(h * 0.43);
+    // The pointer test runs after two resizes. Target the current silhouette on each drag.
+    function grabPoint() {
+      const [w, h] = win.getSize();
+      return { x: Math.round(w * 0.48), y: Math.round(h * 0.43) };
+    }
+    const { x, y } = grabPoint();
     for (const type of ["mouseDown", "mouseUp"])
       win.webContents.sendInputEvent({ type, button: "left", clickCount: 1, x, y });
     await until(() => pet("document.body.dataset.action==='pat'"), "tap the cat");
@@ -238,9 +258,16 @@ module.exports = async function smoke({
     );
     await until(() => win.getSize()[0] === 121 && prefs().size === 121, "custom size");
     await edit("document.querySelector('#show-pay').click()");
-    await until(() => pet("getComputedStyle(document.querySelector('#bubble')).display==='none'"), "hide pay");
+    await until(async () => !await bubble(), "hide pay");
+    assert.equal(await webHidden(), false);
+    await toggle();
+    await toggle();
+    assert.equal(await bubble(), false);
+    assert.equal(prefs().showPay, false);
     await edit("document.querySelector('#show-pay').click();document.querySelector('#edge-hide').click();");
     await until(() => !prefs().edgeHide && prefs().showPay, "independent edge and pay preferences");
+    await until(bubble, "restore the desktop bubble");
+    console.log("PA-20 paired backup and independent web and desktop amount controls passed");
     await edit("document.querySelector('#edge-hide').click()");
     await until(() => prefs().edgeHide, "edge hiding enabled again");
     await closeWindow(settings());
@@ -255,6 +282,7 @@ module.exports = async function smoke({
       const previous = screen.getCursorScreenPoint(),
         original = win.getBounds();
       try {
+        const { x, y } = grabPoint();
         const center = { x: original.x + x, y: original.y + y };
         await movePointer(screen, center);
         console.log("Native pointer", screen.getCursorScreenPoint(), "target", center);
@@ -285,6 +313,7 @@ module.exports = async function smoke({
         const edge = { x: area.x + area.width - 2, y: area.y + Math.round(area.height * 0.46) };
         async function tuck() {
           const b = win.getBounds();
+          const { x, y } = grabPoint();
           await movePointer(screen, { x: b.x + x, y: b.y + y });
           await until(() => !mouseIgnored(), "grabbable cat before tucking");
           win.webContents.sendInputEvent({ type: "mouseDown", button: "left", clickCount: 1, x, y });
@@ -306,6 +335,11 @@ module.exports = async function smoke({
         for (const type of ["mouseDown", "mouseUp"])
           win.webContents.sendInputEvent({ type, button: "left", clickCount: 1, x: px, y: py });
         await until(() => win.getBounds().width === 144 && !prefs().dock, "tap the paw to return");
+        // The native bounds change before the renderer finishes sliding back into view.
+        await until(
+          () => pet("document.body.dataset.phase==='open' && !document.body.classList.contains('emerging') && innerWidth===144"),
+          "cat fully visible after paw return",
+        );
         await tuck();
         setClickThrough(true);
         choose("reveal");
@@ -396,7 +430,9 @@ module.exports = async function smoke({
       board = newBoard();
       await board.loadURL(boardURL);
       await until(synced, "reopen the paused shift");
-      const canonical = await page("JSON.parse(localStorage.getItem('payroll-arcade.shift.v1'))");
+      const { activityId, ...canonical } = await page("JSON.parse(localStorage.getItem('payroll-arcade.shift.v1'))");
+      assert.ok(activityId, "the browser retains its local interaction reference");
+      assert.equal("activityId" in profile().state, false, "interaction references must stay off the desktop");
       assert.deepEqual(profile().state, canonical);
       assert.equal(canonical.status, "paused");
     }

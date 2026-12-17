@@ -123,21 +123,24 @@ function tired(source) {
     return out;
   };
 }
+const generators={keyboard,cash,tea,tired};
+async function encodeLoop(name, output) {
+  const frame = generators[name](readPixels(join(assets, "cat-" + name + ".jpg")));
+  const child = spawn("ffmpeg", ["-y","-v","error","-f","rawvideo","-pix_fmt","rgba","-s","768x512",
+    "-r",String(fps),"-i","pipe:0", ...output], { stdio:["pipe","ignore","inherit"] });
+  const exited = once(child, "exit");
+  for (let i = 0; i < frames; i++) {
+    const img = frame(i / frames);
+    if (!child.stdin.write(Buffer.from(img.buffer, img.byteOffset, img.byteLength))) await once(child.stdin, "drain");
+  }
+  child.stdin.end();
+  if ((await exited)[0] !== 0) throw Error("Failed to encode " + name);
+  console.log(name + " · " + frames + " frames · " + fps + " fps");
+}
 async function renderClassic() {
-  const generators={keyboard,cash,tea,tired};
   for(const name of Object.keys(generators)) {
-    const source=readPixels(join(assets,"cat-"+name+".jpg"));
-    const frame=generators[name](source);
     const palette="[0:v]scale=600:400:flags=lanczos,split[a][b];[a]palettegen=stats_mode=full[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle";
-    const child=spawn("ffmpeg",["-y","-v","error","-f","rawvideo","-pix_fmt","rgba","-s","768x512","-r",String(fps),"-i","pipe:0","-filter_complex",palette,"-loop","0",join(assets,"cat-"+name+".gif")],{stdio:["pipe","ignore","inherit"]});
-    const exited=once(child,"exit");
-    for(let i=0;i<frames;i++) {
-      const img=frame(i/frames);
-      if(!child.stdin.write(Buffer.from(img.buffer,img.byteOffset,img.byteLength))) await once(child.stdin,"drain");
-    }
-    child.stdin.end();
-    if((await exited)[0]!==0) throw Error("Failed to encode "+name);
-    console.log(name+" · "+frames+" frames · "+fps+" fps");
+    await encodeLoop(name, ["-filter_complex",palette,"-loop","0",join(assets,"cat-"+name+".gif")]);
   }
 
   const sheet = spawnSync("ffmpeg", [
@@ -148,5 +151,26 @@ async function renderClassic() {
   if (sheet.status !== 0) throw Error("Failed to encode typing sprite sheet");
 }
 
+// Use the existing four regional companion clips. Keep the original stills, GIFs
+// and the PiP sprite sheets intact when rebuilding just the dashboard assets.
+async function renderHome() {
+  const channels = ["cash", "tea", "tired"];
+  for (const name of ["keyboard", "keyboard-mo", "keyboard-tw", "keyboard-us", ...channels]) {
+    const base = "cat-" + name;
+    const still = spawnSync("ffmpeg", ["-y", "-v", "error", "-i", base + ".jpg",
+      "-vf", "scale=600:400:flags=lanczos,format=yuvj444p", "-frames:v", "1", "-q:v", "4",
+      "-update", "1", base + "-still.jpg"], { cwd: assets, stdio: "inherit" });
+    if (still.status !== 0) throw Error("Failed to encode " + base);
+  }
+  for (const name of channels) {
+    await encodeLoop(name, ["-vf", "scale=600:400:flags=lanczos", "-an", "-c:v", "libx264",
+      "-pix_fmt", "yuv420p", "-profile:v", "baseline", "-level", "3.0", "-preset", "slow",
+      "-crf", "19", "-threads", "1", "-movflags", "+faststart", join(assets,"cat-" + name + ".mp4")]);
+  }
+}
+
 export { readPixels, keyboard, cut, color };
-if (process.argv[1] === fileURLToPath(import.meta.url)) await renderClassic();
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  if (process.argv.includes("--home")) await renderHome();
+  else await renderClassic();
+}

@@ -2,6 +2,33 @@ const ArcadeFishing = (() => {
   const labels = {
     title: ["帶薪摸魚", "帶薪摸魚", "Fishing break"],
     notebook: ["去碼頭收集漁獲印", "到碼頭收集漁獲印章", "Collect stamps at the pier"],
+    bringBack: [
+      "喺碼頭撳「返去開工」，就可以帶新印返嚟。",
+      "在碼頭按「回去上班」，就能帶回新印章。",
+      "Choose “Back to work” at the pier to bring new stamps back.",
+    ],
+    harbors: [
+      ["香港", "澳門", "台北", "紐約"],
+      ["香港", "澳門", "台北", "紐約"],
+      ["Hong Kong", "Macao", "Taipei", "New York"],
+    ],
+    species: [["魚", "滑鼠", "水靴"], ["魚", "滑鼠", "雨靴"], ["Fish", "Mouse", "Boot"]],
+    stamped: ["已蓋印", "已蓋章", "Stamped"],
+    missing: ["未蓋印", "未蓋章", "Not yet caught"],
+    stampBook: ["圖鑑", "圖鑑", "Notebook"],
+    stampNew: ["新印入手！已儲入圖鑑。", "新印章！已存入圖鑑。", "New stamp saved to your notebook!"],
+    stampRepeat: ["重複印，呢個碼頭已經有喇。", "重複印章，這座碼頭已經收集過了。", "Repeat catch. You already have this stamp here."],
+    stampRetry: ["重試儲存", "重試儲存", "Retry saving"],
+    stampError: [
+      "圖鑑暫時讀寫唔到，未儲到嘅印離開後會消失。可免費再玩。",
+      "暫時無法讀寫圖鑑，未儲存的印章會在離開後消失。仍可免費玩。",
+      "Storage unavailable. Unsaved stamps are lost on leaving. You can still fish for free.",
+    ],
+    stampSync: [
+      "未能合併兩站圖鑑。請用站內連結再試，仍可免費摸魚。",
+      "無法合併兩站的圖鑑。請從站內連結重試，仍可免費釣魚。",
+      "Couldn’t merge notebooks. Retry using the site links. Fishing is still free.",
+    ],
     dock: ["貓留咗支魚竿畀你。", "貓咪幫你留了一支釣竿。", "The cat saved you a fishing rod."],
     hint: [
       "等浮標一沉，撳一下提竿。",
@@ -122,6 +149,7 @@ const ArcadeFishing = (() => {
     };
     let phase = "closed",
       caught = "fish",
+      stampNote,
       timer,
       attempt,
       generation = 0,
@@ -153,7 +181,7 @@ const ArcadeFishing = (() => {
           dock: t.hint,
           cast: t.hint,
           bite: t.hint,
-          caught: t.result,
+          caught: stampNote || t.result,
           sail: t.sailHint,
           consent: t.disclosure,
           ready: t.disclosure,
@@ -230,7 +258,7 @@ const ArcadeFishing = (() => {
         );
       } else if (phase === "bite") {
         caught = ["fish", "mouse", "boot"][Math.floor(Math.random() * 3)];
-        onCatch?.(caught, scene);
+        stampNote = onCatch?.(caught, scene);
         offered = Boolean(offer?.() && !hasToy() && !granted);
         change("caught", "", true);
       } else if (phase === "consent") {

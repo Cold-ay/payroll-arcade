@@ -7,7 +7,7 @@ const wording = {
     method: "點樣睇浮標", catches: "漁獲圖鑑", port: "揀個碼頭", current: "今次釣到",
     stamps: "已蓋印", fresh: "未蓋印", collection: "已收集", perPort: "呢個碼頭",
     caption: "每個碼頭都有三樣嘢可以釣。提竿就會喺呢部機嘅圖鑑蓋印。同一個碼頭釣到相同漁獲，會沿用原本嗰個印。",
-    noSave: "瀏覽器暫時儲唔到印。今次嘅印會留到你重新載入或者離開呢頁。", sketch: "睇呢幅畫嘅手記",
+    sketch: "睇呢幅畫嘅手記",
     spot: "喺畫面搵一搵", playPort: "去呢個碼頭拋竿", play: "返碼頭釣魚", guideNav: "跳至碼頭",
     privacy: "私隱與廣告", credits: "製作及原始碼", locale: "語言", apply: "套用",
     noScript: "開啟 JavaScript 就可以拋竿。下面嘅圖鑑同四個碼頭嘅手記都可以直接睇。",
@@ -17,7 +17,7 @@ const wording = {
     method: "怎麼看浮標", catches: "漁獲圖鑑", port: "選擇碼頭", current: "這一竿的漁獲",
     stamps: "已蓋章", fresh: "未蓋章", collection: "已收集", perPort: "這座碼頭",
     caption: "每座碼頭都有三種漁獲。收竿就會在這台裝置的圖鑑裡蓋章。在同一座碼頭釣起相同東西，會保留原來那枚印章。",
-    noSave: "瀏覽器目前無法儲存印章。這次的印章會保留到你重新整理或離開這頁。", sketch: "閱讀這幅畫的手記",
+    sketch: "閱讀這幅畫的手記",
     spot: "在畫面裡找找看", playPort: "到這座碼頭拋竿", play: "回碼頭釣魚", guideNav: "跳到碼頭",
     privacy: "隱私與廣告", credits: "製作與原始碼", locale: "語言", apply: "套用",
     noScript: "開啟 JavaScript 就能拋竿。下方的圖鑑和四座碼頭的手記都可以直接閱讀。",
@@ -27,7 +27,7 @@ const wording = {
     method: "Reading the float", catches: "Catch notebook", port: "Choose a harbor", current: "On the line",
     stamps: "Stamped", fresh: "Not yet caught", collection: "Collected", perPort: "At this harbor",
     caption: "Each harbor has three catches. Landing one stamps this device’s notebook. A repeat at the same pier keeps the stamp you already have.",
-    noSave: "Browser storage is unavailable. These stamps last until you reload or leave this page.", sketch: "Read the sketch notes",
+    sketch: "Read the sketch notes",
     spot: "Spot it in the picture", playPort: "Cast at this harbor", play: "Back to fishing", guideNav: "Jump to a harbor",
     privacy: "Privacy and ads", credits: "Credits and source", locale: "Language", apply: "Apply",
     noScript: "Enable JavaScript to cast a line. You can read the catch notebook and all four illustrated harbor notes below without it.",
@@ -94,7 +94,7 @@ function gamePage(code, copy, notes, round) {
     <section id="catch-notebook" class="notebook" aria-labelledby="catch-heading">
       <header><h2 id="catch-heading">${copy.catches}</h2><span id="pier-counts" hidden>
         ${copy.perPort} <strong id="port-count"></strong> · ${copy.collection} <strong id="book-count"></strong></span></header>
-      <p>${escape(copy.caption)}</p><p id="pier-memory" hidden>${copy.noSave}</p>
+      <p>${escape(copy.caption)}</p><p id="pier-memory" hidden></p>
       <div class="specimen-grid">${catchCards}</div>
     </section>
     </main>`;
@@ -121,7 +121,7 @@ export function renderPage({ template, round, code, guide = false, gameOrigin })
   const nav = `<div><a class="wordmark" href="${escape(gameHref(code))}"><img src="/assets/coin.png" width="25" height="25" alt="">${copy.studio}</a>
     <nav>${guide ? `<a href="${escape(gameHref(code))}">${copy.game}</a>` : `<a href="${guideHref(code)}">${copy.book}</a>`}
     ${localeControl(code, copy, guide)}</nav></div>`;
-  const scripts = ["pier-settings.js", "pier-art.js", "pier-game.js", "pier-link.js", "rewarded.js", "game-page.js"];
+  const scripts = ["pier-settings.js", "pier-art.js", "pier-game.js", "pier-book.js", "pier-explore.js", "pier-link.js", "rewarded.js", "game-page.js"];
   const head = guide
     ? `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">`
     : scripts.map(src => `<script defer src="/${src}"></script>`).join("\n  ");

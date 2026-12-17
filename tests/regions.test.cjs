@@ -9,7 +9,7 @@ const ArcadeRewards = require("../dist/rewards.js");
 
 const read = file => readFileSync(join(__dirname, "../dist", file), "utf8");
 const ids = [...read("index.html").matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
-const scripts = read("destinations.js") + "\n" + read("app.js");
+const scripts = ["destinations.js", "amount-privacy.js", "boss.js", "cat-player.js", "cat-memory.js", "shift-activity.js", "shift-card.js", "shift-receipt.js", "participation.js", "daily-tasks.js", "weekly.js", "pier-book.js", "pier-game.js", "wardrobe.js", "app.js"].map(read).join("\n");
 const home = "https://example.test/";
 
 // Just the browser surface needed by the picker, storage and first earnings paint.
@@ -46,12 +46,12 @@ function visit(url, storage) {
   });
   const readers = {};
   const context = {
-    location, URL, document, window: new EventTarget(), Payroll, ArcadeRewards,
+    location, URL, document, window: new EventTarget(), Payroll, ArcadeRewards, crypto,
     PayRates: require("../dist/pay-rates.js"), Roster: require("../dist/roster.js"),
     ArcadeRosterCopy: require("../dist/roster-copy.js"), mountRoster: () => () => {}, setInterval() {},
     ArcadeLocale: { get: locales.get, apply() {} },
     localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
-    matchMedia: () => new EventTarget(), Pixels: { draw() {} },
+    matchMedia: () => new EventTarget(), MutationObserver: class { observe() {} }, Pixels: { draw() {} },
     DesktopPetLink: { mount: () => ({ changed() {}, detach() {} }) }, mountShiftTabs() {},
     requestAnimationFrame() {}, cancelAnimationFrame() {}, clearInterval() {},
     mountPinnedCompanion: read => { readers.pet = read; return { prime() {}, inline() {} }; },
@@ -103,7 +103,8 @@ test("a scene change preserves the paycheck, companion hash and unrelated URL pa
   const taipei = visit(changed.href, storage);
   assert.equal(taipei.region.currency, "USD");
   assert.equal(taipei.destination.code, "zh-TW");
-  assert.equal(taipei.nodes["meme-image"].src, taipei.destination.loop);
+  assert.equal(taipei.nodes["meme-image"].src, taipei.destination.poster);
+  assert.equal(taipei.destination.video, "assets/companion-tw.mp4");
   assert.equal(storage.get("payroll-arcade.shift.v1.en-US"), usd);
   assert.equal(storage.has("payroll-arcade.shift.v1.zh-TW"), false);
   const macao = visit(taipei.choose("region-button", "zh-MO"), storage);
@@ -137,5 +138,27 @@ test("the desk cat and treat planner use the selected rate on a restored persona
     assert.equal(page.readers.pet(start + 2 * Payroll.HOUR).earned, 2 * rate);
     assert.equal(page.readers.treats().hourly, rate);
     assert.match(page.nodes["profile-note"].textContent, /兼職/);
+  }
+});
+
+test("PA-02: demo and personal restart labels match the saved identity in every region", () => {
+  const now = Date.now();
+  for (const [code, demoLabel, personalLabel] of [
+    ["zh-HK", "開新一更 · 試玩", "開新一更 · 個人"],
+    ["zh-MO", "開新一更 · 試玩", "開新一更 · 個人"],
+    ["zh-TW", "開始新班次 · 試玩", "開始新班次 · 個人"],
+    ["en-US", "New demo shift", "New personal shift"],
+  ]) {
+    const url = home + "?region=" + code;
+    const key = "payroll-arcade.shift.v1" + (code === "zh-HK" ? "" : "." + code);
+    for (const demo of [true, false]) {
+      const ledger = Payroll.changeStatus(Payroll.create(now, undefined, demo), now, "finished");
+      const storage = new Map([[key, JSON.stringify(ledger)]]);
+      const page = visit(url, storage);
+      assert.equal(page.nodes["clock-label"].textContent, demo ? demoLabel : personalLabel);
+      assert.equal(page.nodes["personal-start"].hidden, !demo);
+      assert.equal(visit(url + "#companion", storage).nodes["personal-start"].hidden, true);
+      assert.deepEqual(JSON.parse(storage.get(key)), ledger);
+    }
   }
 });

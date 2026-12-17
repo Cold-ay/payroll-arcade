@@ -10,7 +10,7 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const site = path.join(root, "pier"), app = path.join(root, "dist"), out = path.join(site, "public");
 await mkdir(path.join(out, "assets"), { recursive: true });
 const shared = [
-  "pier-settings.js", "pier-game.js", "pier-art.js", "pier-link.js", "pier.css",
+  "pier-settings.js", "pier-game.js", "pier-book.js", "pier-explore.js", "pier-art.js", "pier-link.js", "pier.css",
   "privacy.html", "assets/cat-reactions.png", "assets/coin.png",
 ];
 const local = ["game-page.js", "rewarded.js", "page.css"];

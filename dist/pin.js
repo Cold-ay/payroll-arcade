@@ -1,5 +1,5 @@
 /* A document window or native video can carry the live ledger. A local movie also works without canvas capture. */
-function mountPinnedCompanion(readShift, motionEnabled, region, destination) {
+function mountPinnedCompanion(readShift, motionEnabled, region, destination, hidden, companion) {
   "use strict";
   const button = document.getElementById("popout-button");
   const label = document.getElementById("pin-label");
@@ -30,32 +30,38 @@ function mountPinnedCompanion(readShift, motionEnabled, region, destination) {
   const canLive = nativeCaptions || (!hasPet && canStream);
   const pad = document.getElementById("pet-pad");
   const reply = document.getElementById("pet-reply");
+  const portrait = document.getElementById("pin-portrait");
+  const speak = ArcadePet.dialogue(reply, petCopy, companion);
   const setPetControls = hasPet ? ArcadePet.controls(document, pad, petCopy, act) : null;
   let floating = null, stage = null, opening = false, generation = 0;
   let payTrack, payCue;
   let artRequested = false;
-  let requestedAction;
   function petMovie() { return hasPet && stage && !stage.stream && !stage.legacy; }
   function act(id) {
     if (!petMovie() || !ArcadePet.choose(video, id, motionEnabled())) return;
-    requestedAction = id; reply.textContent = petCopy.petReplies[id];
+    speak(id, true);
     updatePet(); refreshCaption();
   }
   function updatePet() {
     if (!hasPet) return;
     const enabled = petMovie();
     pad.hidden = !enabled;
-    if (!enabled) { reply.textContent = ""; return; }
+    if (!enabled) { speak(null); portrait.hidden = true; return; }
     const id = ArcadePet.actionAt(video.currentTime);
-    if (id !== requestedAction) reply.textContent = "";
+    speak(id);
+    // Keep the platform's video controls and captions unobstructed.
+    if (reply.textContent) companion?.paint(portrait);
+    else portrait.hidden = true;
     setPetControls(id, video.readyState >= 1);
   }
   function payLabel(shift) {
+    if (hidden && !shift.payLabel && shift.status === "running") return t("計薪中");
     if (shift.payLabel) return (shift.demo ? t("試玩") : "") + shift.payLabel;
     return shift.status === "running" ? (shift.demo ? t("試玩").trim().replace(/\s*·$/, "") : t("今更已賺")) :
       t(shift.status === "finished" ? "已收工" : "已暫停");
   }
   function formatPay(shift) {
+    if (hidden) return "";
     const [major, fraction] = shift.earned.toFixed(6).split(".");
     return region.symbol + money.format(Number(major)) + "." + fraction;
   }
@@ -72,6 +78,7 @@ function mountPinnedCompanion(readShift, motionEnabled, region, destination) {
     return canvas;
   }
   function draw(canvas) {
+    loadArt();
     const ctx = canvas.getContext("2d", { alpha: false });
     const now = Date.now(), shift = readShift(now);
     const moving = motionEnabled() && shift.status === "running";
@@ -109,6 +116,11 @@ function mountPinnedCompanion(readShift, motionEnabled, region, destination) {
     const x = artWidth + 25, room = width - x - 21;
     ctx.fillStyle = "#e1ead8";
     ctx.font = "700 32px " + sans;
+    if (hidden) {
+      const label = payLabel(shift) + " · " + t("銀碼已隱藏");
+      ctx.fillText(label, x, 160, room);
+      return label;
+    }
     ctx.fillText(t("今更已賺"), x, 57, room - 100);
     ctx.font = "600 25px " + mono;
     ctx.fillStyle = "#afbea4";
@@ -162,7 +174,7 @@ function mountPinnedCompanion(readShift, motionEnabled, region, destination) {
     retry.textContent = floating?.video ? t("收起置頂窗") : live ? (hasPet ? petCopy.petLive : copy.pinLive) : (petMovie() ? petCopy.petPin : copy.pinNative);
     retry.hidden = !canPresent;
     retry.disabled = opening || (!floating && !(video.readyState >= 1 && video.videoWidth > 0));
-    alternate.hidden = !live && (!canLive || stage.failedLive) || on;
+    alternate.hidden = hidden || !live && (!canLive || stage.failedLive) || on;
     alternate.textContent = live ? (hasPet ? petCopy.petCatOnly : copy.pinCat) : copy.pinLive;
   }
   function nativeActive() {
@@ -173,7 +185,9 @@ function mountPinnedCompanion(readShift, motionEnabled, region, destination) {
     const old = stage;
     stage = null;
     clearInterval(old.frames); clearTimeout(old.timeout);
+    old.release?.();
     if (payTrack) payTrack.mode = "disabled";
+    if (payCue) payCue.text = " ";
     video.pause();
     if (old.stream) {
       old.stream.getTracks().forEach(track => track.stop());
@@ -184,7 +198,7 @@ function mountPinnedCompanion(readShift, motionEnabled, region, destination) {
     liveCanvas.hidden = true;
   }
   function refreshCaption() {
-    if (!stage?.captions || !payCue) return;
+    if (hidden || !stage?.captions || !payCue) return;
     const shift = readShift(Date.now());
     const name = petMovie() ? petCopy.petNames[ArcadePet.actionAt(video.currentTime)] + " · " : "";
     const caption = name + payLabel(shift) + " · " + formatPay(shift);
@@ -241,8 +255,13 @@ function mountPinnedCompanion(readShift, motionEnabled, region, destination) {
         offer("clip", copy.pinRetry, true); return;
       }
     } else {
-      video.src = !legacy && destination.petVideo || destination.video;
-      video.load();
+      if (petMovie() && typeof video.webkitSetPresentationMode !== "function") {
+        next.release = ArcadePet.loadMovie(video, destination.petVideo, motionEnabled);
+      } else {
+        // Safari needs a native video source for live captions and system playback.
+        video.src = !legacy && destination.petVideo || destination.video;
+        video.load();
+      }
       if (next.captions || hasPet) {
         const tick = () => { if (next.captions) refreshCaption(); else applyMotion(readShift(Date.now())); updatePet(); };
         tick(); next.frames = setInterval(tick, 160);
@@ -254,31 +273,35 @@ function mountPinnedCompanion(readShift, motionEnabled, region, destination) {
   }
   function stageNote() {
     if (!stage) return;
+    if (hidden) { status.textContent = t("銀碼已隱藏，小窗只會顯示陪工貓。"); return; }
     status.textContent = floating?.video ? copy.pinOn : !canPresent ? copy.pinUnavailable : stage.kind === "clip" ? (hasPet ? petCopy.petVideoOnly : copy.pinLimited) : petMovie() ? "" : copy.pinIntro;
   }
   function offer(kind, message, failedLive = false, legacy = false) {
     document.getElementById("pin-help-message").textContent = [message,
-      hasPet ? (typeof video.webkitSetPresentationMode === "function" ? petCopy.petNativeHelp : petCopy.petDocumentHelp) : ""].filter(Boolean).join(" ");
+      hasPet && !failedLive ? (typeof video.webkitSetPresentationMode === "function" ? petCopy.petNativeHelp : petCopy.petDocumentHelp) : "",
+      hasPet ? petCopy.petScope : ""].filter(Boolean).join(" ");
     // A modeless player stays rendered while the user works with the dashboard or another app.
-    if (!help.open) {
-      help.show();
-      help.scrollIntoView?.({ block: "center" });
-    }
-    selectMode(kind, failedLive, legacy);
+    const first = !help.open;
+    if (first) help.show();
+    selectMode(hidden ? "clip" : kind, failedLive, legacy);
+    // Measure after the actions, caption and fallback controls have taken their space.
+    if (first || failedLive) help.scrollIntoView?.({ block: "center" });
   }
   function closedImmediately(session) {
     return !session.closing && performance.now() - session.openedAt < 700;
   }
   async function openDocument(ticket) {
     // Request the OS window directly inside the user's gesture.
-    const win = await docPip.requestWindow(hasPet ? { width: 390, height: 178 } : { width: 340, height: 136 });
+    const win = await docPip.requestWindow(hasPet ? { width: 390, height: 210 } : { width: 340, height: 136 });
     if (ticket !== generation) { win.close(); return; }
     try {
       const doc = win.document;
       doc.documentElement.lang = region.code; doc.title = t("出糧街機 · 置頂陪工");
-      let cleanup;
+      let cleanup, repaint;
       if (hasPet) {
-        cleanup = ArcadePet.floating(win, destination, petCopy, readShift, motionEnabled, formatPay, payLabel);
+        const pet = ArcadePet.floating(win, destination, petCopy, readShift, motionEnabled, formatPay, payLabel, companion, t("顯示銀碼"));
+        cleanup = pet.close;
+        repaint = pet.paint;
       } else {
         const style = doc.createElement("style");
         style.textContent = "html,body{margin:0;overflow:hidden;background:#151d14;color-scheme:dark}canvas{display:block;position:fixed;inset:0;width:100vw;height:100dvh;object-fit:contain}";
@@ -287,19 +310,20 @@ function mountPinnedCompanion(readShift, motionEnabled, region, destination) {
         canvas.setAttribute("role", "img");
         doc.body.replaceChildren(canvas);
         let lastLabel = 0;
-        const paint = () => {
+        const paint = (force = false) => {
           const description = draw(canvas);
-          if (Date.now() - lastLabel >= 1000) {
+          if (force || Date.now() - lastLabel >= 1000) {
             canvas.setAttribute("aria-label", description);
             lastLabel = Date.now();
           }
         };
         paint();
+        repaint = () => paint(true);
         // The timer belongs to the visible PiP document even when the main tab is in the background.
         const timer = win.setInterval(paint, 80);
         cleanup = () => win.clearInterval(timer);
       }
-      const session = { win, openedAt: performance.now(), closing: false };
+      const session = { win, repaint, openedAt: performance.now(), closing: false };
       floating = session;
       win.addEventListener("pagehide", () => {
         cleanup();
@@ -313,7 +337,8 @@ function mountPinnedCompanion(readShift, motionEnabled, region, destination) {
     } catch (error) { win.close(); throw error; }
   }
   function entered() {
-    if (!stage || floating?.win) return;
+    // A native request can finish after the player and its captions were discarded.
+    if (!stage || floating?.win) { void exitVideo(); return; }
     if (!floating) floating = { video, openedAt: performance.now(), closing: false };
     stageNote(); reflect();
   }
@@ -364,23 +389,26 @@ function mountPinnedCompanion(readShift, motionEnabled, region, destination) {
       else status.textContent = copy.pinUnavailable;
     } finally { if (ticket === generation) { opening = false; reflect(); } }
   }
-  async function close() {
-    ++generation; opening = false;
-    const old = floating;
-    if (old) old.closing = true;
-    old?.win?.close();
+  async function exitVideo() {
     try {
       if (video.webkitPresentationMode === "picture-in-picture") video.webkitSetPresentationMode("inline");
       else if (document.pictureInPictureElement === video) await document.exitPictureInPicture();
     } catch { /* The OS may have already dismissed the player. */ }
+  }
+  function close() {
+    ++generation; opening = false;
+    const old = floating;
+    if (old) old.closing = true;
+    old?.win?.close();
+    const exiting = exitVideo();
     if (floating === old) floating = null;
     if (help.open) help.close();
     stopMedia(); reflect();
+    return exiting;
   }
   async function toggle() {
     if (opening) return;
     if (floating) { await close(); return; }
-    loadArt();
     // Safari's native player exposes the system PiP control even on versions where
     // requesting a document window leaves the opener waiting without a visible window.
     if (typeof video.webkitSetPresentationMode === "function" || !docPip?.requestWindow) {
@@ -398,6 +426,21 @@ function mountPinnedCompanion(readShift, motionEnabled, region, destination) {
     catch { if (ticket === generation) offer(canLive && canPresent ? "live" : "clip", copy.pinRetry); }
     finally { clearTimeout(timeout); if (ticket === generation) { opening = false; reflect(); } }
   }
+  function setPrivacy(next) {
+    hidden = next;
+    // Document PiP can repaint synchronously, including its accessible description.
+    try { floating?.repaint?.(); } catch { void close(); }
+    if (hidden && stage?.kind === "live") {
+      // A native player may retain its last frame. Remove the source and all captions.
+      if (stage.stream) draw(liveCanvas);
+      if (floating?.video || opening || nativeActive()) {
+        void close();
+        stopMedia();
+      } else offer("clip");
+    }
+    stageNote();
+    reflect();
+  }
   button.addEventListener("click", () => void toggle());
   inlineButton.addEventListener("click", () => void toggle());
   retry.addEventListener("click", () => void present());
@@ -411,7 +454,28 @@ function mountPinnedCompanion(readShift, motionEnabled, region, destination) {
     if (floating?.video) { void close(); return; }
     ++generation; opening = false; stopMedia(); reflect();
   });
-  window.addEventListener("pagehide", () => void close());
+  // PiP can stay above the workbook even when it belongs to another dashboard tab.
+  let channel;
+  window.addEventListener("pageshow", () => {
+    if (channel || !window.BroadcastChannel) return;
+    try {
+      channel = new BroadcastChannel("payroll-arcade.pip");
+      channel.onmessage = event => {
+        if (event.data !== "close") return;
+        if (opening || floating || nativeActive() || help.open) void close();
+        if (window.name?.startsWith("payroll-arcade-companion-")) window.close();
+      };
+    } catch { /* Cross-tab communication may be unavailable. */ }
+  });
+  window.addEventListener("pagehide", () => {
+    channel?.close();
+    channel = null;
+    void close();
+  });
+  function closeForOffice() {
+    void close();
+    channel?.postMessage("close");
+  }
   if (hasPet) { document.getElementById("pin-help-title").lastChild.textContent = petCopy.petTitle; reflect(); }
-  return { prime, close, inline() { offer(canLive && canPresent ? "live" : "clip"); } };
+  return { prime, close, closeForOffice, setPrivacy, inline() { offer(canLive && canPresent ? "live" : "clip"); } };
 }

@@ -50,6 +50,110 @@ const Pixels = (() => {
       rect(x+3,y+3,3,2,color); rect(x+2,y+5,5,2,color);
     };
     switch (name) {
+      case "cat-start": case "cat-lunch": case "cat-afternoon": case "cat-night": case "cat-finish":
+      case "cat-sip": case "cat-snack": case "cat-play": case "cat-fish": case "cat-mouse": case "cat-boot": {
+        const pose = name.slice(4), orange = "#ffab4c", pink = "#ff8387";
+        // Leave space beside a raised paw or a catch, with both paws on the keys when typing.
+        const prop = { play:"gamepad", fish:"fish", mouse:"mouse", boot:"boot" }[pose];
+        const x = prop || pose === "finish" || pose === "night" ? 1 : 4;
+        polygon([x,2,x+5,5,x+11,5,x+16,2,x+16,14,x+14,16,x+2,16,x,14],orange);
+        for (const dx of [2,12]) rect(x+dx,5,2,2,pink);
+        for (const dx of [6,9]) rect(x+dx,5,1,3,"#a05134");
+        rect(x+4,12,8,4,cream); rect(x+7,12,2,2,dark);
+        for (const dx of [3,10]) {
+          if (["finish","snack","sip","afternoon"].includes(pose)) path([x+dx,10,x+dx+1,9,x+dx+2,10],dark,1);
+          else {
+            rect(x+dx,9,3,3,dark);
+            rect(x+dx+1,9,1,1,"white");
+          }
+          rect(x+dx,12,3,1,pink);
+        }
+        rect(x+2,16,12,5,violet); rect(x+6,16,4,4,cream);
+        if (pose === "finish") {
+          rect(14,15,7,3,violet); rect(18,12,4,5,cream); rect(19,13,2,2,pink);
+          path([18,8,19,6],aqua,1); path([21,9,23,8],aqua,1);
+        } else if (prop) {
+          paint(prop,(i,j,w,h,c) => rect(11+Math.floor(i/2),11+Math.floor(j/2),Math.ceil(w/2),Math.ceil(h/2),c));
+          rect(9,17,5,4,cream);
+        } else if (pose === "lunch" || pose === "snack") {
+          rect(8,14,8,3,"#fff5db"); rect(5,16,14,2,aqua); rect(7,18,10,3,"#5498bc");
+          rect(4,17,4,3,cream); rect(16,17,4,3,cream);
+          if (pose === "snack") rect(11,13,2,3,pink);
+        } else if (pose === "afternoon" || pose === "sip") {
+          rect(8,15,8,7,pink); rect(7,15,10,2,"#ffedde"); rect(13,12,1,4,aqua);
+          rect(5,17,5,3,cream); rect(14,17,5,3,cream);
+          if (pose === "afternoon") path([20,15,21,13,20,11,21,9],aqua,1);
+        } else {
+          if (pose === "night") {
+            path([20,1,18,3,18,6,20,8,22,7],cream); rect(22,3,1,1,aqua);
+          }
+          rect(2,19,20,3,violet); rect(3,20,18,1,dark);
+          rect(x+1,17,5,3,cream); rect(x+10,16,5,3,cream);
+        }
+        break;
+      }
+      case "mouse":
+        path([12,10,12,4,18,4,18,1],aqua);
+        polygon([4,11,8,7,16,7,20,11,20,19,17,22,7,22,4,19],violet);
+        rect(11,7,2,6,dark); rect(4,12,16,2,dark); rect(7,9,2,2,"#fff5db");
+        break;
+      case "boot":
+        polygon([4,3,15,3,15,12,21,15,21,20,4,20],gold);
+        rect(3,3,13,3,cream); rect(6,7,2,7,cream); rect(4,17,17,2,"#d77641");
+        rect(3,19,19,3,"#9272b0"); rect(8,21,2,1,dark); rect(15,21,2,1,dark);
+        break;
+      case "coconut":
+        path([12,10,15,3,20,3],"#ff8178");
+        polygon([3,10,7,7,17,7,21,10,21,17,16,21,8,21,3,17],"#56b649");
+        polygon([4,10,8,7,16,7,20,10,16,12,8,12],cream);
+        rect(8,9,8,2,"#996456"); rect(5,13,3,4,lime); rect(7,17,2,2,lime);
+        rect(2,4,6,2,"#ff9cb0");rect(4,2,2,6,"#ff9cb0");rect(4,4,2,2,gold);
+        break;
+      case "sakura":
+        for(const [x,y] of [[9,2],[2,8],[16,8],[5,15],[13,15]]) {
+          rect(x,y,6,6,"#ff88b6"); rect(x+1,y+1,4,4,"#ffcade");
+        }
+        rect(7,7,10,9,"#ffcade");rect(9,10,6,4,"#d44e84");rect(11,9,2,6,gold);
+        rect(9,11,6,2,cream);
+        break;
+      case "apron":
+        rect(8,2,8,3,cream); rect(7,4,3,5,gold); rect(14,4,3,5,gold);
+        polygon([6,8,18,8,19,14,22,21,2,21,5,14],aqua);
+        rect(5,12,14,2,"#219485"); rect(8,14,8,5,"#267b78");
+        rect(9,14,6,1,cream); rect(3,20,18,2,"#43bba0");
+        break;
+      case "shades":
+        rect(1,7,22,3,gold);
+        for (const x of [2,13]) {
+          rect(x,9,9,6,gold); rect(x+1,15,7,2,gold); rect(x+1,9,7,6,dark);
+          path([x+2,12,x+4,10],aqua,1); path([x+4,13,x+7,10],violet,1);
+        }
+        break;
+      case "nap":
+        polygon([2,7,7,10,12,10,16,7,16,18,14,20,4,20,2,18],gold);
+        rect(6,16,7,4,cream); rect(4,14,4,1,dark); rect(11,14,4,1,dark); rect(8,16,2,1,dark);
+        path([17,2,21,2,17,6,21,6],aqua,2); path([8,3,11,3,8,6,11,6],cream,1);
+        break;
+      case "happy-cat":
+        polygon([2,3,8,7,16,7,22,3,22,16,18,20,6,20,2,16], "#ffab4c");
+        polygon([4,6,7,9,4,10], "#fc827f"); polygon([20,6,17,9,20,10], "#fc827f");
+        rect(7,15,10,5,cream); rect(10,7,1,3,"#a05134"); rect(13,7,1,3,"#a05134");
+        path([5,13,7,11,9,13],dark); path([13,13,15,11,17,13],dark);
+        rect(11,15,2,2,dark); rect(4,15,3,1,"#f2797a"); rect(17,15,3,1,"#f2797a");
+        break;
+      case "share":
+        path([4,11,17,4],ink,2); path([4,11,17,18],ink,2);
+        for (const [x,y] of [[2,9],[15,2],[15,15]]) {
+          rect(x,y+1,7,5); rect(x+1,y,5,7);
+        }
+        break;
+      case "download":
+        path([11,2,11,14]); path([6,9,11,14,16,9]); path([3,16,3,20,19,20,19,16]); break;
+      case "receipt":
+        rect(4,2,16,18,cream);
+        for (const x of [4,10,16]) rect(x,20,4,2,gold);
+        rect(7,6,10,2,"#774b36"); rect(7,10,7,2,"#774b36"); rect(7,15,10,2,"#af662c");
+        break;
       case "paw-coin":
         coin(3,3,18,18,"#99623a",gold,cream); paw(8,8,"#92602e"); break;
       case "ox-charm":
@@ -154,6 +258,15 @@ const Pixels = (() => {
         path([10,6,13,4,17,4,20,7,20,15,17,18,12,18,9,15,9,8], "#c78c32",1);
         path([17,8,13,8,12,9,12,10,16,11,17,12,17,13,16,14,12,14], "#624620",1);
         rect(14,6,1,2,"#624620"); rect(14,15,1,2,"#624620"); break;
+      case "eye":
+      case "eye-off":
+        path([1,11,7,5,15,5,21,11,15,17,7,17,1,11]);
+        rect(9,9,6,6); rect(10,10,2,2,dark);
+        if (name === "eye-off") {
+          path([2,2,19,19],dark,4);
+          path([2,2,20,20]);
+        }
+        break;
       case "bars":
         rect(2,14,4,6,lime); rect(9,9,4,11,lime); rect(16,4,4,16,lime); break;
       case "cash":

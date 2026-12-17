@@ -1,4 +1,4 @@
-function mountTreats(region, readAccount, readTotal, readKey, writeKey) {
+function mountTreats(region, readAccount, readTotal, readKey, writeKey, amounts) {
   "use strict";
   const $ = id => document.getElementById(id);
   const copy = ArcadeLife.get(region.code), dialog = $("treat-dialog"), price = $("treat-price");
@@ -10,11 +10,21 @@ function mountTreats(region, readAccount, readTotal, readKey, writeKey) {
   const valid = value => Number.isFinite(value) && value >= .01 && value <= 999999.99 &&
     Math.abs(value * 100 - Math.round(value * 100)) < 1e-6;
   let session = null, receipts = [], readVersion = 0, ready = false, busy = false;
+  function clearPrices() {
+    price.value = "";
+    for (const id of ["treat-earned", "treat-minutes", "treat-portions", "treat-history", "treat-status"]) set(id, "");
+  }
+  function refreshPrivacy() {
+    if (amounts.masked(dialog)) clearPrices();
+    else if (dialog.open && session) price.value = session.price;
+    update();
+  }
 
   function update() {
     if (!dialog.open || !session) return;
     const current = readAccount();
     if (current.demo !== session.demo) { dialog.close(); return; }
+    if (amounts.masked(dialog)) return;
     const value = price.valueAsNumber, isValid = valid(value);
     set("treat-earned", cash(current.earned));
     price.setAttribute("aria-invalid", String(!isValid));
@@ -67,7 +77,7 @@ function mountTreats(region, readAccount, readTotal, readKey, writeKey) {
     const saved = Number(readKey(key));
     session = { demo, goal, item, key, id: globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) };
     receipts = []; busy = false; ready = false;
-    price.value = String(valid(saved) ? saved : goal?.value ?? copy.mealPrice);
+    session.price = String(valid(saved) ? saved : goal?.value ?? copy.mealPrice);
     set("treat-title", goal ? copy.treatTitle : copy.mealTitle);
     set("treat-name", goal?.item ?? copy.mealName);
     set("treat-cheer", goal ? copy.treatEncouragement : copy.mealEncouragement);
@@ -78,12 +88,13 @@ function mountTreats(region, readAccount, readTotal, readKey, writeKey) {
     stage.dataset.action = kind;
     Pixels.draw(stage.querySelector("canvas"), goal?.itemIcon || goal?.icon || copy.mealIcon);
     $("treat-provider").hidden = kind === "play";
+    delete dialog.dataset.revealed;
     dialog.showModal();
-    update(); void reload();
+    refreshPrivacy(); void reload();
   }
   async function change(undo) {
     const active = session, cents = Math.round(price.valueAsNumber * 100);
-    if (!active || !ready || busy || (!undo && (!valid(price.valueAsNumber) || receipts.some(row => row.id === active.id)))) return;
+    if (amounts.masked(dialog) || !active || !ready || busy || (!undo && (!valid(price.valueAsNumber) || receipts.some(row => row.id === active.id)))) return;
     const last = receipts.at(-1);
     if (undo && !last) return;
     busy = true; update();
@@ -108,8 +119,15 @@ function mountTreats(region, readAccount, readTotal, readKey, writeKey) {
   set("treat-provider", copy.browseFood);
   $("treat-provider").href = copy.providerURL;
   $("lunch-button").addEventListener("click", () => open());
+  $("treat-reveal").addEventListener("click", () => {
+    if (!dialog.open || !amounts.masked(dialog)) return;
+    amounts.reveal(dialog);
+    refreshPrivacy();
+    (price.disabled ? $("treat-undo") : price).focus();
+  });
   price.addEventListener("input", () => {
-    if (!session) return;
+    if (!session || amounts.masked(dialog)) return;
+    session.price = price.value;
     if (valid(price.valueAsNumber)) writeKey(session.key, String(price.valueAsNumber));
     update();
   });
@@ -119,8 +137,9 @@ function mountTreats(region, readAccount, readTotal, readKey, writeKey) {
   dialog.addEventListener("close", () => {
     if (dialog.open) return;
     session = null; ++readVersion;
+    clearPrices();
     if (location.hash === "#lunch") history.replaceState(null, "", location.pathname + location.search);
   });
   window.addEventListener("hashchange", () => { if (location.hash === "#lunch") open(); });
-  return { open, update };
+  return { open, update, refreshPrivacy };
 }

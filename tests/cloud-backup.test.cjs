@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { DatabaseSync } = require("node:sqlite");
+const { database } = require("./fixtures/backup-db.cjs");
 const { readFileSync } = require("node:fs");
 const { resolve } = require("node:path");
 const { runInNewContext } = require("node:vm");
@@ -11,21 +11,6 @@ const data = runInNewContext(readFileSync(resolve(root,"dist/backup-data.js"),"u
 });
 const source = {format:1,settings:[["payroll-arcade.sound.v1","on"]],bags:[]};
 
-function database() {
-  const sql = new DatabaseSync(":memory:");
-  sql.exec(readFileSync(resolve(root,"migrations/0001_cloud_backups.sql"),"utf8"));
-  return {
-    sql,
-    prepare(statement) { return { bind(...args) {
-      const q = sql.prepare(statement);
-      return { first:() => q.get(...args), all:() => ({results:q.all(...args)}), run:() => ({meta:q.run(...args)}) };
-    } }; },
-    batch(queries) {
-      sql.exec("BEGIN"); try { const result = queries.map(q => q.run()); sql.exec("COMMIT"); return result; }
-      catch (e) { sql.exec("ROLLBACK"); throw e; }
-    },
-  };
-}
 async function endpoint() {
   const { handleBackup } = await import("../server/backup.mjs");
   const db = database(), url = "https://payroll-arcade.pages.dev/api/backup";

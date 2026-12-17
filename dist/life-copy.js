@@ -39,6 +39,13 @@ const ArcadeLife = (() => {
     sceneName: { snack: "喵喵開餐", sip: "貓貓茶記", play: "貓爪驗貨" },
     unlockedScene: name => "新動畫「" + name + "」可以重播喇！",
     replay: "重播",
+    feed: {
+      choose: "揀道具畀貓", balance: points => "可用 " + points,
+      buy: { sip: "請貓飲茶", snack: "請貓食嘢", play: "換畀貓玩" },
+      use: { sip: "用袋內 1 杯", snack: "用袋內 1 份", play: "玩袋內玩具" },
+      quote: { sip: "「啜一啖，醒晒！」", snack: "「好味到舔爪！」", play: "「再玩多次！」" },
+      free: "免費重播", goals: "睇成就", retry: "再試一次", changed: "道具袋已更新，請再揀。",
+    },
     theater: "已解鎖貓動畫",
     catWaiting: "用一次道具，就可以喺呢度重睇隻貓嘅反應。",
     usedMessage(kind, item) {
@@ -85,6 +92,13 @@ const ArcadeLife = (() => {
     sceneName: { snack: "橘貓開飯", sip: "貓咪飲料店", play: "貓掌開箱" },
     unlockedScene: name => "解鎖了「" + name + "」，以後都能重播！",
     replay: "重播",
+    feed: {
+      choose: "選擇貓咪道具", balance: points => "可用 " + points,
+      buy: { sip: "請貓喝珍奶", snack: "請貓吃一份", play: "換給貓玩" },
+      use: { sip: "用袋內 1 杯", snack: "用袋內 1 份", play: "玩袋內玩具" },
+      quote: { sip: "「喝一口，醒了！」", snack: "「好吃到舔爪！」", play: "「再玩一次！」" },
+      free: "免費重播", goals: "看成就", retry: "再試一次", changed: "道具袋已更新，請重新選擇。",
+    },
     theater: "已解鎖的貓咪動畫",
     catWaiting: "第一次使用道具後，就能在這裡重看貓咪的反應。",
     usedMessage(kind, item) {
@@ -131,6 +145,13 @@ const ArcadeLife = (() => {
     sceneName: { snack: "Snack attack", sip: "Coffee paws", play: "Paw inspection" },
     unlockedScene: name => "Unlocked “" + name + "”. Replay it anytime!",
     replay: "Replay",
+    feed: {
+      choose: "Choose a cat item", balance: points => points + " available",
+      buy: { sip: "Give coffee", snack: "Feed the cat", play: "Get toy & play" },
+      use: { sip: "Use 1 drink from bag", snack: "Use 1 serving from bag", play: "Play with toy" },
+      quote: { sip: "“Wide awake!”", snack: "“Paw-licking good!”", play: "“Again!”" },
+      free: "Free replay", goals: "See goals", retry: "Try again", changed: "Your bag changed. Choose again.",
+    },
     theater: "Unlocked cat animations",
     catWaiting: "Use an item with the cat to save its reaction here.",
     usedMessage(kind, item) {

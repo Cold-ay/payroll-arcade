@@ -145,7 +145,7 @@ const ArcadePierLink = (() => {
         port?.postMessage("submarine");
       } catch {}
     }
-    function returnToWork(owns) {
+    function returnToWork(owns, navigate) {
       const base = turn ? cfg.dashboardOrigins[turn.index] : cfg.home;
       // The return path also works if the dashboard was closed or the browser isolated its opener.
       let hash = "";
@@ -156,7 +156,8 @@ const ArcadePierLink = (() => {
       try {
         sessionStorage.removeItem(session);
       } catch {}
-      location.assign(base + "/" + hash);
+      if (navigate) navigate(hash);
+      else location.assign(base + "/" + hash);
     }
     return { turn, grant, returnToWork };
   }

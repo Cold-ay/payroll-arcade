@@ -1,10 +1,11 @@
-function mountRoster(getState, transact, region, cash) {
+function mountRoster(getState, transact, region, cash, amounts) {
   "use strict";
   const $ = id => document.getElementById("cal-" + id);
   const c = ArcadeRosterCopy.get(region.code);
   const text = (id, value) => { if ($(id).textContent !== value) $(id).textContent = value; };
   const fmt = options => new Intl.DateTimeFormat(region.code, options);
   const monthName = fmt({ year: "numeric", month: "long" });
+  const shortDate = fmt({ month: "short", day: "numeric" });
   const longDate = fmt({ year: "numeric", month: "long", day: "numeric", weekday: "short" });
   const weekName = fmt({ weekday: "short" }), tinyWeek = fmt({ weekday: "narrow" });
   const num = new Intl.NumberFormat(region.code, { maximumFractionDigits: 2 });
@@ -16,14 +17,14 @@ function mountRoster(getState, transact, region, cash) {
   const today = () => Roster.key(new Date());
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
   let selected = today(), page = Roster.first(selected), lastToday = selected, editor;
-  let defaultHours, defaultPlan, drawnPlan, drawnPage, drawnPay, drawnAt = -Infinity;
+  let defaultHours, defaultPlan, drawnPlan, drawnPage, drawnPay, drawnAt = -Infinity, lastMode, lastMinute;
   function planOf(state) {
     if (state.roster) return state.roster;
     if (defaultHours !== state.pay.hours) { defaultHours = state.pay.hours; defaultPlan = Roster.defaults(state.pay); }
     return defaultPlan;
   }
   const labels = { title:"title", open:"open", week:"editWeek", today:"today", edit:"editDay", "forecast-label":"forecast",
-    "earned-label":"earned", "hours-label":"hours", "hourly-label":"hourly", "day-label":"dayPay", "auto-note":"autoNote",
+    "earned-label":"earned", "hours-label":"hours", "division-label":"division", "day-label":"dayPay",
     "week-label":"daysOfWeek", "kind-label":"kindLabel", "start-label":"start", "end-label":"end", overnight:"overnight",
     "percent-label":"percent", cancel:"cancel", save:"save", reset:"resetDay" };
   for (const [id, field] of Object.entries(labels)) text(id, c[field]);
@@ -44,6 +45,48 @@ function mountRoster(getState, transact, region, cash) {
     const chip = document.createElement("span"); chip.dataset.kind = kind; chip.textContent = c.shortKinds[kind]; $("legend").append(chip);
   }
   function period(s) { return time(s.start) + "–" + time(s.start + s.minutes) + (s.start + s.minutes >= 1440 ? " · " + c.overnight : ""); }
+  function shiftTime(s) {
+    return s.kind === "off" ? "" : period(s) + (s.kind === "partial" ? " · " + num.format(s.percent) + "%" : "");
+  }
+  const division = (pay, hours) => amounts.hidden ? amounts.mask :
+    region.symbol + num.format(pay.salary) + " ÷ " + num.format(hours) + " " + c.hourUnit;
+  function drawClock(state, plan, now, nowKey) {
+    const auto = Boolean(state.rosterClock), pay = state.pay, basis = PayRates.basis(pay);
+    const shift = auto ? Roster.currentOrNext(plan, pay, now) : Roster.day(plan, pay, nowKey);
+    const when = !auto ? c.todayLabel : !shift ? c.noShift : shift.startTime <= now ? c.current : c.upcoming;
+    text("when", when + (shift && shift.key !== nowKey ? " · " + shortDate.format(Roster.date(shift.key)) : ""));
+    text("shift", shift ? [c.kinds[shift.kind], shiftTime(shift)].filter(Boolean).join(" · ") : "");
+    text("default", state.roster ? "" : c.defaultPlan);
+    const mode = auto ? c.autoActive : c.manualActive;
+    text("mode", mode);
+    text("rate-source", mode);
+    text("toggle", auto ? c.autoOff : c.autoOn);
+    text("auto-note", auto ? c.pauseNote : c.autoNote);
+    $("toggle").setAttribute("aria-pressed", String(auto));
+    if (amounts.hidden) {
+      text("rate", ""); text("basis", region.t("銀碼已隱藏"));
+      return;
+    }
+
+    // The live rate follows the clock's own date, even while browsing a different month.
+    const view = Payroll.snapshot(state, now);
+    const rate = cash(view.hourly ?? Payroll.perHour(pay));
+    if (basis === "hourly") {
+      text("basis", c.fixedHourly);
+      text("rate", rate + " / " + c.hourUnit);
+      return;
+    }
+    let hours = pay.hours, label = c.manualHours;
+    if (basis === "monthly") {
+      hours = auto ? Roster.monthBase(plan, view.key) / 60 : pay.days * pay.hours;
+      label = auto ? monthName.format(Roster.date(view.key)) + " · " + c.rosterHours : c.manualMonth(pay.days, num.format(pay.hours));
+    } else if (auto) {
+      hours = Roster.day(plan, pay, view.key).duration / Payroll.HOUR || plan.minutes / 60;
+      label = c.shiftHours;
+    }
+    text("basis", label);
+    text("rate", division(pay, hours) + " = " + rate + " / " + c.hourUnit);
+  }
   function drawGrid(plan, nowKey) {
     const frag = document.createDocumentFragment(), end = Roster.first(page, 1);
     const skip = (Roster.date(page).getDay() - weekStart + 7) % 7;
@@ -67,7 +110,7 @@ function mountRoster(getState, transact, region, cash) {
     const s = Roster.day(plan, pay, selected);
     text("date", longDate.format(Roster.date(selected)));
     text("kind", c.kinds[s.kind]); $("kind").dataset.kind = s.kind;
-    text("period", s.kind === "off" ? "" : period(s) + (s.kind === "partial" ? " · " + num.format(s.percent) + "%" : ""));
+    text("period", shiftTime(s));
     text("day-pay", cash(s.amount)); $("edit").setAttribute("aria-label", c.editDay + " · " + longDate.format(Roster.date(selected)));
   }
   function refresh(force = false) {
@@ -75,24 +118,77 @@ function mountRoster(getState, transact, region, cash) {
     const changedDay = lastToday !== nowKey;
     if (changedDay && selected === lastToday && !$("dialog").open) { selected = nowKey; page = Roster.first(selected); }
     const redraw = force || changedDay || drawnPlan !== plan || drawnPage !== page || drawnPay !== pay;
-    if (redraw) {
+    const minute = Math.floor(now / 60000);
+    if (redraw || lastMode !== state.rosterClock || lastMinute !== minute) {
+      drawClock(state, plan, now, nowKey);
+      lastMode = state.rosterClock; lastMinute = minute;
+    }
+    if (force && amounts.hidden && $("details").hidden) {
+      for (const id of ["forecast", "earned", "division", "hourly", "day-pay"]) text(id, amounts.mask);
+    }
+    if (!$("details").hidden && redraw) {
       drawGrid(plan, nowKey); drawSelected(plan, pay);
       text("formula", formulas[PayRates.basis(pay)] + " " + c.tz + (zone ? " · " + zone : ""));
     }
-    if (redraw || now - drawnAt >= 30000) {
+    if (!$("details").hidden && (redraw || now - drawnAt >= 30000)) {
       drawnAt = now;
       const m = Roster.month(plan, pay, page, now);
       const daily = PayRates.basis(pay) === "daily";
       text("forecast", cash(m.forecast)); text("earned", cash(m.accrued));
       text("hours", num.format(m.workHours) + " " + c.hourUnit);
+      $("monthly").hidden = PayRates.basis(pay) !== "monthly";
+      if (!$("monthly").hidden) text("division", division(pay, Roster.monthBase(plan, page) / 60));
       text("hourly-label", daily ? region.t("每更日薪") : c.hourly);
       text("hourly", cash(daily ? pay.salary : m.hourly));
+      const hasLeave = !m.workDays && Object.entries(plan.days).some(([k, s]) => k.startsWith(page.slice(0, 7)) && s.kind !== "off");
+      text("empty", m.workDays ? "" : amounts.hidden ? region.t("呢個月冇返工更。") : hasLeave ? c.noWork : c.allOff);
     }
     drawnPlan = plan; drawnPage = page; drawnPay = pay; lastToday = nowKey;
-    text("mode", state.rosterClock ? c.autoActive : c.manualActive);
-    text("toggle", state.rosterClock ? c.autoOff : c.autoOn);
-    $("toggle").setAttribute("aria-pressed", String(Boolean(state.rosterClock)));
   }
+
+  // This per-region display preference is independent of the ledger and cloud backup.
+  const preference = "payroll-arcade.calendar-expanded.v1." + region.code;
+  const panel = document.getElementById("calendar"), disclosure = $("disclosure");
+  function setExpanded(expanded, remember = false) {
+    const opening = expanded && $("details").hidden;
+    $("details").hidden = !expanded;
+    disclosure.setAttribute("aria-expanded", String(expanded));
+    text("disclosure", expanded ? c.collapse : c.expand);
+    if (opening) refresh(true);
+    if (!remember) return;
+    text("message", "");
+    try { localStorage.setItem(preference, String(expanded)); } catch { /* Tab only. */ }
+    if (!expanded && location.hash === "#calendar") {
+      try { history.replaceState(history.state, "", location.pathname + location.search); }
+      catch { location.hash = ""; }
+    }
+  }
+  function reveal() {
+    if (location.hash !== "#calendar") return;
+    setExpanded(true);
+    panel.scrollIntoView({ block: "start" });
+    const showPause = getState().rosterClock && $("toggle").getBoundingClientRect().bottom <= window.innerHeight;
+    (showPause ? $("toggle") : disclosure).focus({ preventScroll: true });
+  }
+  let expanded = false;
+  try { expanded = localStorage.getItem(preference) === "true"; } catch { /* Start collapsed. */ }
+  setExpanded(expanded);
+  disclosure.addEventListener("click", () => setExpanded($("details").hidden, true));
+  panel.addEventListener("keydown", e => {
+    if (e.key !== "Escape" || $("details").hidden) return;
+    e.preventDefault();
+    setExpanded(false, true);
+    disclosure.focus();
+  });
+  document.getElementById("roster-launch").addEventListener("click", e => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    if (location.hash === "#calendar") { e.preventDefault(); reveal(); }
+    else setExpanded(true, true);
+  });
+  window.addEventListener("hashchange", () => {
+    if (location.hash === "#calendar") requestAnimationFrame(reveal);
+  });
+  if (location.hash === "#calendar") requestAnimationFrame(reveal);
   function choose(k, focus) {
     const old = selected; selected = k;
     if (Roster.first(k) !== page) { page = Roster.first(k); refresh(true); }

@@ -13,13 +13,35 @@
   const notebook = $("pier-notebook-link");
   const harborURL = new URL("/", ArcadePierSettings.gameOrigin);
   harborURL.search = new URLSearchParams({ region, port: scene });
-  notebook.href = harborURL.href;
   notebook.textContent = t.notebook;
+  $("pier-return-hint").textContent = t.bringBack;
+  const book = ArcadePierBook.mount(modal, region, scene, true, ({ total, warning, mask, before }) => {
+    dashboardActivity.stamps(mask, before);
+    const count = $("fish-count");
+    count.hidden = !(total > 0);
+    count.textContent = count.hidden ? "" : total + "/12";
+    $("fish-warning").textContent = warning;
+    $("fish-warning").hidden = !warning;
+    book.decorate(notebook, harborURL);
+  }, travel);
+  function travel(port) {
+    if (port !== scene) return Destinations.fishAt(port);
+    // Opening the album mid-cast leaves the current round exactly where it was.
+    if (modal.open) {
+      modal.querySelector('[data-pier="main"]:enabled, [data-pier="back"]')?.focus();
+      return;
+    }
+    $("milestones").close();
+    open();
+  }
+  book.render();
+  notebook.addEventListener("click", () => book.render());
   $("fishing-x").setAttribute("aria-label", t.close);
   $("pier-toy-name").textContent = t.toy;
   $("pier-toy-label").textContent = t.saved;
   $("pier-toy-replay").textContent = t.replay;
   function open(replay = false) {
+    book.render();
     if (!round)
       round = d.mount(modal, {
         code: region,
@@ -27,6 +49,7 @@
         atlas: "assets/cat-reactions.png",
         motion: () => localStorageMotion(),
         hasToy: d.owns,
+        onCatch: (kind, where) => book.land(kind, where, dashboardActivity.land),
         exit: () => modal.close(),
         privacyURL: "https://payroll-arcade.pages.dev/privacy",
       });

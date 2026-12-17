@@ -11,10 +11,6 @@
   }
   const connection = ArcadePierLink.game();
   let won = game.owns();
-  if (connection.turn?.importOnly) {
-    connection.returnToWork(won);
-    return;
-  }
   const byId = id => document.getElementById(id);
   const page = byId("pier-page"), home = byId("pier-home");
   const locale = byId("pier-language"), port = byId("pier-port"), detail = byId("pier-catch-detail");
@@ -23,8 +19,46 @@
   const requested = pageURL.searchParams.get("port");
   let scene = game.codes.includes(requested) ? requested :
     game.codes.includes(connection.turn?.scene) ? connection.turn.scene : code;
-  const stamps = new Set(), prefix = "payroll-arcade.pier-stamp.v1.";
-  const key = (where, kind) => prefix + where + "." + kind;
+  const book = ArcadePierBook.mount(page, code, scene, false, updateNotebook, next => {
+    if (next !== scene) changePort(next);
+    page.querySelector('[data-pier="main"]:enabled, [data-pier="back"]')?.focus();
+  });
+
+  // Keep the starting dashboard and its pay region through a pier reload, harbor
+  // switch or a visit to the script-free sketchbook. Never keep an arbitrary URL.
+  function dashboard() {
+    const key = "payroll-arcade.pier-origin.v1";
+    const start = connection.turn || (book.source && {
+      index: cfg.dashboardOrigins.indexOf(book.source), code, scene,
+    });
+    let route;
+    try {
+      if (start) sessionStorage.setItem(key, JSON.stringify({ index: start.index, code: start.code, scene: start.scene }));
+      else route = JSON.parse(sessionStorage.getItem(key));
+    } catch { /* The current visit can still return without session storage. */ }
+    route = start || route;
+    if (!Number.isInteger(route?.index) || !cfg.dashboardOrigins[route.index] ||
+        !game.codes.includes(route.code) || !game.codes.includes(route.scene)) return new URL("/", cfg.home);
+    const url = new URL("/", cfg.dashboardOrigins[route.index]);
+    url.search = new URLSearchParams({ region: route.code, scene: route.scene });
+    return url;
+  }
+  const destination = dashboard();
+  function leave() {
+    connection.returnToWork(won, hash => {
+      const anchor = document.createElement("a");
+      const url = new URL(destination);
+      url.hash = hash;
+      book.decorate(anchor, url);
+      anchor.click();
+    });
+  }
+  // Returning an old toy may make a second trip. Carry the same notebook
+  // and dashboard route so an unsaved stamp can still be retried on arrival.
+  if (connection.turn?.importOnly) {
+    leave();
+    return;
+  }
   function canSave() {
     try {
       localStorage.setItem("pier-write-check", "1");
@@ -34,28 +68,19 @@
       return false;
     }
   }
-  function readStamps() {
-    try {
-      for (const place of game.codes) {
-        for (const card of cards) {
-          const id = key(place, card.dataset.specimen);
-          if (localStorage.getItem(id) === "1") stamps.add(id);
-        }
-      }
-    } catch {}
-  }
-  function updateNotebook() {
-    let total = 0;
+  function updateNotebook({ count, total, marked, unknown, warning }) {
     for (const card of cards) {
-      const marked = stamps.has(key(scene, card.dataset.specimen));
+      const has = marked(card.dataset.specimen);
       const badge = card.querySelector("[data-stamp]");
       badge.hidden = false;
-      badge.textContent = marked ? page.dataset.stamped : page.dataset.fresh;
-      badge.classList.toggle("marked", marked);
-      if (marked) total++;
+      badge.textContent = unknown ? "—" : has ? page.dataset.stamped : page.dataset.fresh;
+      badge.classList.toggle("marked", has);
     }
-    byId("port-count").textContent = total + "/3";
-    byId("book-count").textContent = stamps.size + "/12";
+    byId("port-count").textContent = count + "/3";
+    byId("book-count").textContent = total + "/12";
+    byId("pier-memory").hidden = !warning;
+    byId("pier-memory").textContent = warning;
+    book.decorate(home, destination);
   }
   function clearCatch() {
     detail.hidden = true;
@@ -64,21 +89,17 @@
   function land(kind, where) {
     const card = cards.find(item => item.dataset.specimen === kind);
     if (!card || where !== scene) return;
-    const id = key(where, kind);
-    stamps.add(id);
-    try { localStorage.setItem(id, "1"); }
-    catch { byId("pier-memory").hidden = false; }
     detail.querySelector("[data-catch-picture]").src = "/art/" + kind + ".png";
     detail.querySelector("[data-catch-name]").textContent = card.querySelector("[data-name]").textContent;
     detail.querySelector("[data-catch-note]").textContent = card.querySelector("[data-note]").textContent;
     detail.dataset.kind = kind;
     detail.hidden = false;
-    updateNotebook();
+    return book.land(kind, where);
   }
   function showPort() {
     port.value = scene;
     for (const place of places) place.hidden = place.dataset.portCard !== scene;
-    updateNotebook();
+    book.show(scene);
   }
   function grant() {
     won = true;
@@ -89,18 +110,17 @@
   const round = game.mount(page, {
     code, scene, atlas: "/assets/cat-reactions.png",
     motion: matchMedia("(prefers-reduced-motion: reduce)"),
-    exit: () => connection.returnToWork(won),
+    exit: leave,
     hasToy: () => won,
     offer: () => PierRewarded.allowed() && canSave(),
     requestAd: PierRewarded.request,
     onReward: grant, onCatch: land, onCast: clearCatch, privacyURL: "/privacy",
   });
-  home.href = cfg.home + "/";
   home.addEventListener("click", e => {
     if (connection.turn || won) {
       e.preventDefault();
-      connection.returnToWork(won);
-    }
+      leave();
+    } else book.render();
   });
   locale.addEventListener("change", () => {
     const url = new URL("/", location.origin);
@@ -108,35 +128,24 @@
     url.searchParams.set("port", scene);
     location.assign(url.href);
   });
-  port.addEventListener("change", () => {
-    if (round.setScene(port.value)) {
-      scene = port.value;
+  function changePort(next) {
+    if (round.setScene(next)) {
+      scene = next;
       clearCatch();
       const url = new URL(location.href);
       url.searchParams.set("port", scene);
       history.replaceState(null, "", url.href);
     }
     showPort();
-  });
-  window.addEventListener("storage", e => {
-    if (e.key === null || e.key.startsWith(prefix)) {
-      if (e.key === null) stamps.clear();
-      else if (e.newValue !== "1") stamps.delete(e.key);
-      readStamps();
-      updateNotebook();
-    }
-  });
+  }
+  port.addEventListener("change", () => changePort(port.value));
   window.addEventListener("pageshow", e => {
     if (e.persisted) {
       clearCatch();
       round.open();
-      readStamps();
-      updateNotebook();
     }
   });
-  readStamps();
   showPort();
-  byId("pier-memory").hidden = canSave();
   if (won) connection.grant();
   round.open();
   byId("live-round").hidden = false;

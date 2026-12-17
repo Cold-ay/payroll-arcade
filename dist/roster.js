@@ -81,6 +81,17 @@ const Roster = (() => {
     return { forecast, accrued, workHours, workDays, workPay, hourly: regularHourly(p, pay, k) };
   }
   function active(s, now) { return s.kind !== "off" && now >= s.startTime && now < s.endTime; }
+  // Match live() across midnight. Each exception can displace at most one weekly slot.
+  function currentOrNext(p, pay, now) {
+    const today = key(new Date(now)), previous = day(p, pay, add(today, -1));
+    if (active(previous, now)) return previous;
+    const limit = 7 * (Object.keys(p.days).length + 2);
+    for (let i = 0; i <= limit; i++) {
+      const s = day(p, pay, add(today, i));
+      if (s.kind !== "off" && s.duration && s.endTime > now) return s;
+    }
+    return null;
+  }
   const clocks = new WeakMap();
   function clockDay(state, now) {
     const stored = clocks.get(state);
@@ -115,6 +126,6 @@ const Roster = (() => {
   function validClock(a) {
     return Boolean(a && [a.since, a.base, a.carry, a.elapsed].every(n => Number.isFinite(n) && n >= 0) && goodKey(a.key));
   }
-  return { kinds, key, date, add, first, defaults, valid, validClock, overlap, slot, day, month, monthBase, live };
+  return { kinds, key, date, add, first, defaults, valid, validClock, overlap, slot, day, month, monthBase, currentOrNext, live };
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = Roster;
