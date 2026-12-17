@@ -43,6 +43,8 @@ function backupCopy(region) {
     back:["返回","返回","Back"], close:["關閉","關閉","Close"],
     secure:["請用支援安全儲存嘅瀏覽器開網上版，先可以連接雲端備份。","請用支援安全儲存的瀏覽器開啟線上版，才能連接雲端備份。","Open the online site in a browser with secure storage to connect cloud backup."],
     openSite:["開網上版","開啟線上版","Open online site"],
+    staticSite:["呢個分站只用本機儲存。主站提供雲端備份，兩邊嘅紀錄分開，開主站唔會搬走或上傳呢度嘅資料。","這個分站只在本機儲存。主站提供雲端備份，兩站的紀錄分開，開啟主站不會搬移或上傳這裡的資料。","This site saves locally. Cloud backup is available on the main site. The two sites keep separate records. Opening the main site won’t move or upload your data here."],
+    openMain:["開主站嘅雲端備份","開啟主站的雲端備份","Open cloud backup on the main site"],
     privacyOn:["本機儲存 · 已開啟加密備份","本機儲存 · 已啟用加密備份","Saved locally · encrypted backup on"],
     privacyOff:["資料儲喺呢個瀏覽器","資料儲存在這個瀏覽器","Saved in this browser"],
   };

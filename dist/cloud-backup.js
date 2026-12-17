@@ -6,7 +6,9 @@
   const lock = fn => navigator.locks.request("payroll-arcade.cloud.v1", fn);
   const api = location.hostname === "payroll-arcade-hk.spicy-dog-4235.chatgpt.site"
     ? "https://payroll-arcade.pages.dev/api/backup" : "/api/backup";
-  const available = location.protocol !== "file:" && window.isSecureContext && Boolean(crypto.subtle && navigator.locks && window.indexedDB);
+  // The assets-only Worker and its preview URLs have no Pages Functions or D1.
+  const staticWorker = /^(?:[a-z0-9-]+-)?payroll-arcade\.[a-z0-9-]+\.workers\.dev$/.test(location.hostname);
+  const available = !staticWorker && location.protocol !== "file:" && window.isSecureContext && Boolean(crypto.subtle && navigator.locks && window.indexedDB);
   const date = new Intl.DateTimeFormat(activeRegion.code, { dateStyle:"medium", timeStyle:"medium" });
   let link, previous, screen = "home", candidate, versions = [], confirmAction, note = "", state = "", timer, retryDelay = 2000;
   let busy = false, syncing = false, dirty = false, closingForRestore = false, epoch = 0;
@@ -161,6 +163,11 @@
     });
   }
   for (const e of dialog.querySelectorAll("[data-bcopy]")) e.textContent = copy[e.dataset.bcopy];
+  if (staticWorker) {
+    dialog.querySelector('[data-bcopy="intro"]').hidden = true;
+    $("unavailable").querySelector("p").textContent = copy.staticSite;
+    $("unavailable").querySelector("a").textContent = copy.openMain;
+  }
   $("close").setAttribute("aria-label",copy.close);
   function openDialog() {
     if (!dialog.open) { resetForm(); dialog.showModal(); }

@@ -1,0 +1,6 @@
+# Workers Builds runs from worker/. The root wrangler.toml belongs to Pages.
+name = "payroll-arcade"
+compatibility_date = "2026-06-01"
+
+[assets]
+directory = "../dist"
